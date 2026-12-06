@@ -1,5 +1,5 @@
 /* アプリ全体の土台。色・フォントなどの値は tokens.css(blue テーマ)の変数だけを使う */
-@import "../styles/tokens.css";
+@import "../../styles/tokens.css";
 
 /* next/font で読み込んだ Inter / Noto Sans JP は内部名が変わるため、
    フォントのトークンを next/font の変数(layout.tsx で設定)に向け直す。使う書体はお手本と同じ */

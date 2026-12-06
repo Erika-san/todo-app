@@ -1,9 +1,9 @@
 "use client";
 // 一番外側のレイアウト(layout.tsx)でエラーが起きたときのページ。
 // レイアウトの代わりに表示されるので、<html> と <body> から自分で書き、CSS も読み込む
-import "./globals.css";
-import { AuthShell } from "./(auth)/parts";
-import styles from "./(auth)/auth.module.css";
+import "./[lang]/globals.css";
+import { AuthShell } from "./[lang]/(auth)/parts";
+import styles from "./[lang]/(auth)/auth.module.css";
 
 export default function GlobalError() {
   return (
