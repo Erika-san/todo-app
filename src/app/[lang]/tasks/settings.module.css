@@ -1,0 +1,344 @@
+/* 設定(デザイン v2 の Settings.html = PC のモーダル、MobileSettings.html = スマホの全画面)。値はトークンだけを使う */
+
+.dialog {
+  width: min(480px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: var(--card-border);
+  border-radius: var(--r-3xl);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobileTop {
+  display: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px 12px 24px;
+}
+
+.title {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.close {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t-press), background-color var(--t-color);
+}
+
+.close:active {
+  transform: var(--press-transform);
+  background: var(--press);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 24px 24px;
+}
+
+.groupLabel {
+  margin: 0 0 10px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui-s);
+  font-weight: var(--fw-ui-strong);
+  color: var(--text-3);
+}
+
+.card {
+  padding: 14px 16px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+
+.langCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.langLabel {
+  display: block;
+  font-weight: var(--fw-ui-strong);
+}
+
+.hint {
+  margin: 2px 0 0;
+  font-size: var(--fs-ui-s);
+  color: var(--text-3);
+}
+
+.selectWrap {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.select {
+  appearance: none;
+  height: 40px;
+  min-width: 140px;
+  width: 100%;
+  padding: 0 36px 0 12px;
+  border: var(--bw) solid var(--input-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+.select:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.chevron {
+  position: absolute;
+  right: 12px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: var(--fs-ui-s);
+  color: var(--danger);
+}
+
+.accountCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-full);
+  background: var(--avatar-bg);
+  color: var(--avatar-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--avatar-font);
+  font-weight: var(--fw-heading);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-weight: var(--fw-ui-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail {
+  font-size: var(--fs-ui-s);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: var(--btn2-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--btn2-fg);
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui-m);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t-press), background-color var(--t-color);
+}
+
+.logout:active {
+  transform: var(--press-transform);
+}
+
+.logout:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: var(--bw) solid var(--line);
+  background: var(--surface-sunken);
+}
+
+.savedNote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-ui-s);
+  color: var(--text-3);
+}
+
+.savedIcon {
+  color: var(--success);
+}
+
+.done {
+  height: 38px;
+  padding: 0 18px;
+  border: var(--btn-primary-border);
+  border-radius: var(--r-lg);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui-m);
+  font-weight: var(--fw-ui-strong);
+  box-shadow: var(--shadow-primary);
+  cursor: pointer;
+  transition: transform var(--t-press), background-color var(--t-color);
+}
+
+.done:active {
+  transform: var(--press-transform);
+  background: var(--accent-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .close:hover {
+    background: var(--hover);
+  }
+
+  .logout:hover {
+    background: var(--btn2-hover-bg);
+    border-color: var(--btn2-border-hover);
+  }
+}
+
+/* ---------- スマホ: 全画面の設定画面 ---------- */
+@media (max-width: 767px) {
+  .dialog {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface-sunken);
+    box-shadow: none;
+  }
+
+  .mobileTop {
+    display: flex;
+    padding: 16px 12px 8px;
+    background: var(--surface);
+    border-bottom: var(--bw) solid var(--line);
+  }
+
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--r-lg);
+    background: none;
+    color: var(--link);
+    font: inherit;
+    font-weight: var(--fw-ui-medium);
+    cursor: pointer;
+  }
+
+  .head {
+    padding: 16px 20px 0;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+
+  .close,
+  .done {
+    display: none;
+  }
+
+  .body {
+    padding: 20px 20px 0;
+    gap: 24px;
+  }
+
+  .groupLabel {
+    margin: 0 4px 8px;
+  }
+
+  .card {
+    border-radius: var(--r-2xl);
+  }
+
+  .langCard {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .select {
+    height: 48px;
+    font-size: 16px; /* 16px 未満だと iPhone が拡大してしまう */
+  }
+
+  .logout {
+    height: 44px;
+  }
+
+  .foot {
+    padding: 20px 24px;
+    border-top: 0;
+    background: none;
+  }
+}

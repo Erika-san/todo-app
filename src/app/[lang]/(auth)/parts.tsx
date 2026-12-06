@@ -1,10 +1,22 @@
-// ログイン・新規登録で共通の部品(ロゴ・見出し・エラー表示)
+// ログイン・新規登録・404・エラー画面で共通の部品(ロゴ・見出し・エラー表示)。
+// 文言は呼ぶ側が今の言語で渡す(この部品は辞書を読まない)
 import type { ReactNode } from "react";
 import styles from "./auth.module.css";
 
-export function AuthShell({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+export function AuthShell({
+  title,
+  lead,
+  topRight,
+  children,
+}: {
+  title: string;
+  lead: string;
+  topRight?: ReactNode; // 右上に置くもの(ログイン・新規登録の「表示言語」)
+  children: ReactNode;
+}) {
   return (
     <main className={styles.auth}>
+      {topRight}
       <div className={styles.inner}>
         <div className={styles.brand}>
           <div className={styles.logo}>

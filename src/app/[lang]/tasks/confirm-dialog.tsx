@@ -2,17 +2,19 @@
 // 削除の確認ダイアログ(画面の中に出す。ブラウザの confirm() は使わない)。タスクとリストの削除で使う。
 // <dialog> の showModal() を使うと、背景の操作を止め、Esc で閉じ、フォーカスもダイアログの中に留まる
 import { useEffect, useId, useRef } from "react";
+import { useI18n } from "@/i18n/client";
 import styles from "./confirm-dialog.module.css";
 
 type Props = {
   title: string;
   message: string;
-  confirmLabel?: string;
+  confirmLabel?: string; // 省略すると「削除」
   onCancel: () => void;
   onConfirm: () => void;
 };
 
-export function ConfirmDialog({ title, message, confirmLabel = "削除", onCancel, onConfirm }: Props) {
+export function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }: Props) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -48,10 +50,10 @@ export function ConfirmDialog({ title, message, confirmLabel = "削除", onCance
         </p>
         <div className={styles.dialogActions}>
           <button ref={cancelRef} type="button" className={styles.dialogCancel} onClick={onCancel}>
-            キャンセル
+            {t.common.cancel}
           </button>
           <button type="button" className={styles.dialogDelete} onClick={onConfirm}>
-            {confirmLabel}
+            {confirmLabel ?? t.common.delete}
           </button>
         </div>
       </div>

@@ -4,10 +4,14 @@ import { useActionState, useEffect, useState } from "react";
 import { login, type FormState } from "../actions";
 import { loginSchema, type LoginInput } from "@/lib/validation/auth";
 import { useFormErrors } from "../use-form-errors";
-import { ErrorMessage } from "../parts";
+import { AuthShell, ErrorMessage } from "../parts";
+import { LanguageSelect } from "../language-select";
+import { useI18n } from "@/i18n/client";
+import { errorText } from "@/i18n/messages";
 import styles from "../auth.module.css";
 
 export function LoginForm() {
+  const { t } = useI18n();
   const [state, formAction, pending] = useActionState<FormState<LoginInput>, FormData>(login, null);
   const [values, setValues] = useState<LoginInput>({ email: "", password: "" });
   const { errorOf, onEdit, onSubmit } = useFormErrors(loginSchema, state?.fieldErrors);
@@ -16,9 +20,12 @@ export function LoginForm() {
   // 画面を離れても Next.js は入力内容を残す(戻ったときのため)。パスワードだけは残さず消す
   useEffect(() => () => setValues((v) => ({ ...v, password: "" })), []);
 
-  const emailError = errorOf("email");
+  // エラーは辞書のキーで届くので、今の言語の文に直す
+  const emailKey = errorOf("email");
   // パスワード欄の下には「項目のエラー」か「ログイン失敗」のどちらかを出す
-  const passwordError = errorOf("password") ?? (formErrorHidden ? undefined : state?.formError);
+  const passwordKey = errorOf("password") ?? (formErrorHidden ? undefined : state?.formError);
+  const emailError = emailKey && errorText(t, emailKey);
+  const passwordError = passwordKey && errorText(t, passwordKey);
 
   function change(field: keyof LoginInput, value: string) {
     setValues((v) => ({ ...v, [field]: value }));
@@ -27,7 +34,7 @@ export function LoginForm() {
   }
 
   return (
-    <>
+    <AuthShell title={t.auth.loginTitle} lead={t.auth.loginLead} topRight={<LanguageSelect />}>
       <form
         className={styles.card}
         action={formAction}
@@ -38,7 +45,7 @@ export function LoginForm() {
         }}
       >
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="login-email">メールアドレス</label>
+          <label className={styles.label} htmlFor="login-email">{t.auth.email}</label>
           <input
             className={styles.input}
             id="login-email"
@@ -54,7 +61,7 @@ export function LoginForm() {
           {emailError && <ErrorMessage id="login-email-err">{emailError}</ErrorMessage>}
         </div>
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="login-pw">パスワード</label>
+          <label className={styles.label} htmlFor="login-pw">{t.auth.password}</label>
           <input
             className={styles.input}
             id="login-pw"
@@ -69,12 +76,12 @@ export function LoginForm() {
           {passwordError && <ErrorMessage id="login-pw-err">{passwordError}</ErrorMessage>}
         </div>
         <button className={styles.primary} type="submit" disabled={pending} aria-busy={pending}>
-          {pending ? "ログイン中…" : "ログイン"}
+          {pending ? t.auth.loggingIn : t.auth.login}
         </button>
       </form>
       <p className={styles.switch}>
-        アカウントがない方は <Link href="/signup">新規登録</Link>
+        {t.auth.noAccount} <Link href="/signup">{t.auth.toSignup}</Link>
       </p>
-    </>
+    </AuthShell>
   );
 }

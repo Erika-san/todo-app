@@ -1,14 +1,15 @@
 "use client";
 // サイドバー(PC は左に常に表示、スマホは ☰ で開くメニューの中身)。
-// 今日・インボックス・リスト一覧(それぞれ未完了数)と、リストの追加・名前変更・色・削除(仕様書 F-10)
+// 今日・インボックス・リスト一覧(それぞれ未完了数)と、リストの追加・名前変更・色・削除(仕様書 F-10)。
+// 下には「設定」とアカウント(名前・メール)。ログアウトは設定の中にある
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { LIST_COLORS, type ListDTO } from "@/lib/list-types";
 import { isDuplicateListName, listName, DUPLICATE_LIST_NAME } from "@/lib/validation/list";
 import { sameView, viewSearch, type View } from "@/lib/views";
-import { useFormStatus } from "react-dom";
-import { logout } from "../(auth)/actions";
+import { useI18n } from "@/i18n/client";
+import { errorText } from "@/i18n/messages";
 import { ConfirmDialog } from "./confirm-dialog";
-import { AlertIcon, CheckIcon, CloseIcon, DotsIcon, InboxIcon, PencilIcon, PlusIcon, SunIcon, TrashIcon } from "./icons";
+import { AlertIcon, CheckIcon, CloseIcon, DotsIcon, GearIcon, InboxIcon, PencilIcon, PlusIcon, SunIcon, TrashIcon } from "./icons";
 import styles from "./sidebar.module.css";
 
 type Props = {
@@ -23,12 +24,13 @@ type Props = {
   onCreateList: (name: string) => Promise<string | null>; // 失敗したらエラー文言を返す
   onUpdateList: (id: string, patch: { name?: string; color?: string }) => Promise<string | null>;
   onDeleteList: (list: ListDTO) => void;
+  onOpenSettings: () => void;
 };
 
-// リスト名のチェック(画面側)。だめならエラー文言
+// リスト名のチェック(画面側)。だめならエラーのキー(表示するときに今の言語の文に直す)
 function checkName(raw: string, lists: ListDTO[], exceptId?: string): { name: string } | { error: string } {
   const parsed = listName.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "リスト名を入力してください" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "listNameRequired" };
   if (isDuplicateListName(parsed.data, lists, exceptId)) return { error: DUPLICATE_LIST_NAME };
   return { name: parsed.data };
 }
@@ -37,6 +39,7 @@ const colorStyle = (color: string) => ({ "--c": color }) as CSSProperties;
 
 export function Sidebar(props: Props) {
   const { variant, user, lists, counts, view, onNavigate, onClose } = props;
+  const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -57,16 +60,16 @@ export function Sidebar(props: Props) {
   }
 
   return (
-    <nav className={`${styles.nav} ${variant === "drawer" ? styles.drawer : ""}`} aria-label="メインメニュー">
+    <nav className={`${styles.nav} ${variant === "drawer" ? styles.drawer : ""}`} aria-label={t.nav.mainMenu}>
       <div className={styles.brandRow}>
         <div className={styles.brand}>
           <div className={styles.logoSm}>
             <CheckIcon size={16} strokeWidth={2.5} />
           </div>
-          <span className={styles.brandName}>シンプルTodo</span>
+          <span className={styles.brandName}>{t.appName}</span>
         </div>
         {onClose && (
-          <button type="button" className={styles.iconBtn} aria-label="メニューを閉じる" onClick={onClose}>
+          <button type="button" className={styles.iconBtn} aria-label={t.nav.closeMenu} onClick={onClose}>
             <CloseIcon size={20} />
           </button>
         )}
@@ -77,21 +80,21 @@ export function Sidebar(props: Props) {
           <li>
             <a className={styles.navItem} {...link({ kind: "today" })}>
               <SunIcon className={styles.navIcon} />
-              <span className={styles.label}>今日</span>
+              <span className={styles.label}>{t.common.today}</span>
               {counts.today !== null && <span className={styles.count}>{counts.today}</span>}
             </a>
           </li>
           <li>
             <a className={styles.navItem} {...link({ kind: "inbox" })}>
               <InboxIcon className={styles.navIcon} />
-              <span className={styles.label}>インボックス</span>
+              <span className={styles.label}>{t.common.inbox}</span>
               <span className={styles.count}>{counts.inbox}</span>
             </a>
           </li>
         </ul>
 
         <h2 className={styles.groupLabel} id={`${variant}-lists`}>
-          リスト
+          {t.nav.lists}
         </h2>
         <ul className={styles.items} aria-labelledby={`${variant}-lists`}>
           {lists.map((l) =>
@@ -99,7 +102,7 @@ export function Sidebar(props: Props) {
               <li key={l.id}>
                 <NameForm
                   initial={l.name}
-                  label={`「${l.name}」の新しい名前`}
+                  label={t.nav.renameLabel(l.name)}
                   color={l.color}
                   validate={(raw) => checkName(raw, lists, l.id)}
                   onSubmit={async (name) => {
@@ -131,8 +134,8 @@ export function Sidebar(props: Props) {
             {adding ? (
               <NameForm
                 initial=""
-                label="新しいリストの名前"
-                placeholder="リスト名(30文字まで)"
+                label={t.nav.newListName}
+                placeholder={t.nav.listNamePlaceholder}
                 validate={(raw) => checkName(raw, lists)}
                 onSubmit={props.onCreateList}
                 onDone={() => setAdding(false)}
@@ -140,30 +143,33 @@ export function Sidebar(props: Props) {
             ) : (
               <button type="button" className={`${styles.navItem} ${styles.muted}`} onClick={() => setAdding(true)}>
                 <PlusIcon className={styles.navIcon} />
-                <span className={styles.label}>リストを追加</span>
+                <span className={styles.label}>{t.nav.addList}</span>
               </button>
             )}
           </li>
         </ul>
       </div>
 
-      <div className={styles.account}>
-        <div className={styles.avatar} aria-hidden="true">
-          {displayName.slice(0, 1).toUpperCase()}
+      <div className={styles.bottom}>
+        <button type="button" className={`${styles.navItem} ${styles.settingsItem}`} onClick={props.onOpenSettings}>
+          <GearIcon className={styles.navIcon} />
+          <span className={styles.label}>{t.nav.settings}</span>
+        </button>
+        <div className={styles.account}>
+          <div className={styles.avatar} aria-hidden="true">
+            {displayName.slice(0, 1).toUpperCase()}
+          </div>
+          <div className={styles.who}>
+            <div className={styles.name}>{displayName}</div>
+            {user.name && <div className={styles.mail}>{user.email}</div>}
+          </div>
         </div>
-        <div className={styles.who}>
-          <div className={styles.name}>{displayName}</div>
-          {user.name && <div className={styles.mail}>{user.email}</div>}
-        </div>
-        <form action={logout}>
-          <LogoutButton />
-        </form>
       </div>
 
       {deleting && (
         <ConfirmDialog
-          title="リストを削除"
-          message={deleteMessage(deleting, props.taskCountInList(deleting.id))}
+          title={t.nav.deleteListTitle}
+          message={t.nav.deleteListMessage(deleting.name, props.taskCountInList(deleting.id))}
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
             setDeleting(null);
@@ -173,22 +179,6 @@ export function Sidebar(props: Props) {
       )}
     </nav>
   );
-}
-
-// 送信中は「ログアウト中…」にして、押したことがわかるようにする
-function LogoutButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button className={styles.logout} type="submit" disabled={pending} aria-busy={pending || undefined}>
-      {pending ? "ログアウト中…" : "ログアウト"}
-    </button>
-  );
-}
-
-// 「『仕事』を削除します。3件のタスクはインボックスへ移ります。」(仕様書 第8章 ルール3)
-function deleteMessage(list: ListDTO, taskCount: number) {
-  const head = `『${list.name}』を削除します。`;
-  return taskCount > 0 ? `${head}${taskCount}件のタスクはインボックスへ移ります。` : `${head}中にタスクはありません。`;
 }
 
 // リスト名の入力欄(追加と名前変更で使う)。Enter で保存、Esc でやめる
@@ -209,6 +199,7 @@ function NameForm({
   onSubmit: (name: string) => Promise<string | null>;
   onDone: () => void;
 }) {
+  const { t } = useI18n();
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -280,13 +271,13 @@ function NameForm({
       </div>
       {saving && (
         <p className={styles.nameSaving} role="status">
-          {initial ? "保存中…" : "作成中…"}
+          {initial ? t.nav.saving : t.nav.creating}
         </p>
       )}
       {error && (
         <p className={styles.nameError} id={errorId} role="alert">
           <AlertIcon />
-          {error}
+          {errorText(t, error)}
         </p>
       )}
     </form>
@@ -309,6 +300,7 @@ function ListMenu({
   onColor: (color: string) => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -353,7 +345,7 @@ function ListMenu({
         ref={buttonRef}
         type="button"
         className={styles.more}
-        aria-label={`「${list.name}」のメニュー`}
+        aria-label={t.nav.listMenu(list.name)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -362,7 +354,7 @@ function ListMenu({
         <DotsIcon />
       </button>
       {open && (
-        <div className={styles.menu} id={menuId} role="menu" aria-label={`「${list.name}」のメニュー`} ref={menuRef} onKeyDown={onKeyDown}>
+        <div className={styles.menu} id={menuId} role="menu" aria-label={t.nav.listMenu(list.name)} ref={menuRef} onKeyDown={onKeyDown}>
           <button
             type="button"
             role="menuitem"
@@ -373,17 +365,17 @@ function ListMenu({
             }}
           >
             <PencilIcon />
-            名前を変更
+            {t.nav.rename}
           </button>
-          <div className={styles.menuColors} role="group" aria-label="色">
+          <div className={styles.menuColors} role="group" aria-label={t.nav.color}>
             {LIST_COLORS.map((c) => (
               <button
                 key={c.value}
                 type="button"
                 role="menuitemradio"
                 aria-checked={list.color === c.value}
-                aria-label={c.label}
-                title={c.label}
+                aria-label={t.colors[c.name]}
+                title={t.colors[c.name]}
                 className={styles.colorBtn}
                 style={colorStyle(c.value)}
                 onClick={() => {
@@ -404,7 +396,7 @@ function ListMenu({
             }}
           >
             <TrashIcon />
-            削除
+            {t.common.delete}
           </button>
         </div>
       )}

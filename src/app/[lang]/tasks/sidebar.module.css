@@ -378,8 +378,19 @@
 }
 
 /* ---------- アカウント ---------- */
-.account {
+/* 下の「設定」とアカウント(デザイン v2 の MainEN.html) */
+.bottom {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settingsItem {
+  color: var(--text-2);
+}
+
+.account {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -423,28 +434,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.logout {
-  flex-shrink: 0;
-  height: 36px;
-  padding: 0 12px;
-  border: var(--btn2-border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  color: var(--btn2-fg);
-  font: inherit;
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui-m);
-  font-weight: var(--fw-ui-medium);
-  box-shadow: var(--shadow-logout);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform var(--t-press), background-color var(--t-color), border-color var(--t-color);
-}
-
-.logout:active {
-  transform: var(--press-transform);
 }
 
 /* ---------- スマホのメニュー(sp-menu.html): 行を高く、押しやすく ---------- */
@@ -505,10 +494,6 @@
   height: 36px;
 }
 
-.drawer .logout {
-  height: 44px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .navItem:not([aria-current="page"]):hover,
   .iconBtn:hover,
@@ -537,12 +522,6 @@
   .row:is(:hover, :focus-within, .rowMenuOpen) .count {
     opacity: 0;
   }
-
-  .logout:hover {
-    background: var(--btn2-hover-bg);
-    border-color: var(--btn2-border-hover);
-    color: var(--text);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -568,9 +547,4 @@
 
 .nameInput:disabled {
   cursor: progress;
-}
-
-.logout:disabled {
-  cursor: progress;
-  opacity: 0.7;
 }

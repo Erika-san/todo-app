@@ -76,8 +76,10 @@ export function sidebarCounts(tasks: TaskDTO[], today: string | null) {
   };
 }
 
-// 一覧の区切り。「今日」ビューは 期限切れ / 今日 / 完了、それ以外は 未完了 / 完了
-export type Section = { key: string; label: string; tasks: TaskDTO[]; danger?: boolean; done?: boolean };
+// 一覧の区切り。「今日」ビューは 期限切れ / 今日 / 完了、それ以外は 未完了 / 完了。
+// 見出しの文言は、画面が key から辞書(board.sections)で引く
+export type SectionKey = "overdue" | "today" | "todo" | "done";
+export type Section = { key: SectionKey; tasks: TaskDTO[]; danger?: boolean; done?: boolean };
 
 export function sectionsFor(tasks: TaskDTO[], view: View, status: StatusFilter, today: string | null): Section[] {
   const todo = status === "done" ? [] : tasks.filter((t) => t.status === "todo");
@@ -85,10 +87,10 @@ export function sectionsFor(tasks: TaskDTO[], view: View, status: StatusFilter, 
   const sections: Section[] =
     view.kind === "today" && today !== null
       ? [
-          { key: "overdue", label: "期限切れ", tasks: todo.filter((t) => isOverdue(t, today)), danger: true },
-          { key: "today", label: "今日", tasks: todo.filter((t) => t.dueDate === today) },
+          { key: "overdue", tasks: todo.filter((t) => isOverdue(t, today)), danger: true },
+          { key: "today", tasks: todo.filter((t) => t.dueDate === today) },
         ]
-      : [{ key: "todo", label: "未完了", tasks: todo }];
-  sections.push({ key: "done", label: "完了", tasks: done, done: true });
+      : [{ key: "todo", tasks: todo }];
+  sections.push({ key: "done", tasks: done, done: true });
   return sections.filter((s) => s.tasks.length > 0);
 }

@@ -9,14 +9,14 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/lists/[id]
   if ("response" in auth) return auth.response;
 
   const { id } = await ctx.params;
-  if (!isUuid(id)) return listNotFound();
+  if (!isUuid(id)) return listNotFound(auth.lang);
 
-  const input = await parseJson(request, updateListSchema);
+  const input = await parseJson(request, updateListSchema, auth.lang);
   if ("response" in input) return input.response;
 
   const result = await updateList(auth.user.id, id, input.data);
   if ("list" in result) return Response.json(result.list);
-  return result.error === "duplicate" ? errorResponse(400, DUPLICATE_LIST_NAME) : listNotFound();
+  return result.error === "duplicate" ? errorResponse(auth.lang, 400, DUPLICATE_LIST_NAME) : listNotFound(auth.lang);
 }
 
 // 削除できたら 204(本文なし)
@@ -25,8 +25,8 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/lists/[i
   if ("response" in auth) return auth.response;
 
   const { id } = await ctx.params;
-  if (!isUuid(id)) return listNotFound();
+  if (!isUuid(id)) return listNotFound(auth.lang);
 
   const deleted = await deleteList(auth.user.id, id);
-  return deleted ? new Response(null, { status: 204 }) : listNotFound();
+  return deleted ? new Response(null, { status: 204 }) : listNotFound(auth.lang);
 }

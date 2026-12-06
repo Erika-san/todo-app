@@ -1,37 +1,37 @@
-// タスクの入力チェック(仕様書 第8章)。画面と API の両方でこのスキーマを使う
+// タスクの入力チェック(仕様書 第8章)。画面と API の両方でこのスキーマを使う。
+// エラーは辞書のキー(src/i18n/messages.ts の errors)で返し、表示するときにその言語の文に直す
 import { z } from "zod";
+import { err } from "@/i18n/messages";
 
 export const TITLE_MAX = 100;
 export const DESCRIPTION_MAX = 1000;
 
 // 本文が { ... } の形でないときのメッセージ(Zod の英語の既定文言を出さないため)
-const BODY_ERROR = { error: "リクエストの形式が正しくありません" };
+const BODY_ERROR = err("badBody");
 
 // タイトル: 必須、1〜100文字、前後の空白は削除
 export const taskTitle = z
-  .string({ error: "タイトルを入力してください" })
+  .string(err("titleRequired"))
   .trim()
-  .min(1, { error: "タイトルを入力してください" })
-  .max(TITLE_MAX, { error: "100文字以内で入力してください" });
+  .min(1, err("titleRequired"))
+  .max(TITLE_MAX, err("titleMax"));
 
 // メモ: 任意、1,000文字まで。空なら「メモなし」(null)として保存する
 export const taskDescription = z
-  .string({ error: "1,000文字以内で入力してください" })
-  .max(DESCRIPTION_MAX, { error: "1,000文字以内で入力してください" })
+  .string(err("memoMax"))
+  .max(DESCRIPTION_MAX, err("memoMax"))
   .nullable()
   .transform((v) => (v === null || v.trim() === "" ? null : v));
 
 // 期限: 任意、日付形式("YYYY-MM-DD")。過去の日付も可。null で「期限なし」
-export const taskDueDate = z.iso.date({ error: "正しい日付を選んでください" }).nullable();
+export const taskDueDate = z.iso.date(err("dueDateInvalid")).nullable();
 
-export const taskPriority = z.enum(["high", "medium", "low"], {
-  error: "優先度は high / medium / low のどれかを指定してください",
-});
+export const taskPriority = z.enum(["high", "medium", "low"], err("priorityInvalid"));
 
-export const taskStatus = z.enum(["todo", "done"], { error: "status は todo か done を指定してください" });
+export const taskStatus = z.enum(["todo", "done"], err("statusInvalid"));
 
 // リスト: リストの ID。null で「インボックス」(どのリストにも入れない)
-export const taskListId = z.uuid({ error: "リストが見つかりません" }).nullable();
+export const taskListId = z.uuid(err("listNotFound")).nullable();
 
 // POST /api/tasks … タイトルは必須。リスト(無ければインボックス)と期限は、開いているビューに合わせて画面が送る
 export const createTaskSchema = z
@@ -52,7 +52,7 @@ export const updateTaskSchema = z
     BODY_ERROR,
   )
   .strict()
-  .refine((v) => Object.keys(v).length > 0, { error: "変更する項目を指定してください" });
+  .refine((v) => Object.keys(v).length > 0, err("noFields"));
 
 // GET /api/tasks の絞り込み(仕様書 第7章)
 //   ?listId=<リストの ID> または ?listId=inbox … そのリスト / インボックスのタスク
@@ -62,16 +62,14 @@ export const updateTaskSchema = z
 export const taskQuerySchema = z
   .strictObject(
     {
-      listId: z.union([z.literal("inbox"), z.uuid()], { error: "listId はリストの ID か inbox を指定してください" }).optional(),
-      view: z.literal("today", { error: "view は today だけ指定できます" }).optional(),
-      today: z.iso.date({ error: "today は YYYY-MM-DD の形で指定してください" }).optional(),
+      listId: z.union([z.literal("inbox"), z.uuid()], err("listIdInvalid")).optional(),
+      view: z.literal("today", err("viewInvalid")).optional(),
+      today: z.iso.date(err("todayInvalid")).optional(),
       status: taskStatus.optional(),
     },
-    { error: "知らない絞り込みの項目があります" },
+    err("unknownQueryKey"),
   )
-  .refine((v) => v.view !== "today" || v.today !== undefined, {
-    error: "view=today のときは、端末の今日の日付を today=YYYY-MM-DD で指定してください",
-  });
+  .refine((v) => v.view !== "today" || v.today !== undefined, err("todayRequired"));
 
 export type TaskQuery = z.infer<typeof taskQuerySchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
