@@ -19,7 +19,9 @@ const ja = {
     delete: "削除",
     close: "閉じる",
     today: "今日",
-    inbox: "インボックス",
+    all: "すべて",
+    // どのリストにも入っていないタスク(list_id が空)。リスト欄の一番下に固定
+    other: "その他",
   },
   language: {
     label: "表示言語",
@@ -72,7 +74,7 @@ const ja = {
     // 仕様書 第8章 ルール3
     deleteListMessage: (name: string, taskCount: number) =>
       taskCount > 0
-        ? `『${name}』を削除します。${taskCount}件のタスクはインボックスへ移ります。`
+        ? `『${name}』を削除します。${taskCount}件のタスクは「その他」へ移ります。`
         : `『${name}』を削除します。中にタスクはありません。`,
     settings: "設定",
   },
@@ -97,8 +99,11 @@ const ja = {
     newTask: "新しいタスク",
     add: "追加",
     placeholderToday: "今日やることを追加",
-    placeholderInbox: "インボックスに追加",
+    placeholderOther: "「その他」に追加",
     placeholderList: (name: string) => `「${name}」に追加`,
+    // 「すべて」ページの見出しの上の小さな文字と、右の件数
+    allEyebrow: "全リストのタスク",
+    allSummary: (todo: number, done: number) => `未完了 ${todo}件・完了 ${done}件`,
     empty: "タスクはありません。入力欄から追加しましょう",
     emptyDone: "完了したタスクはまだありません",
     markDone: (title: string) => `「${title}」を完了にする`,
@@ -200,7 +205,8 @@ const en: Messages = {
     delete: "Delete",
     close: "Close",
     today: "Today",
-    inbox: "Inbox",
+    all: "All",
+    other: "Other",
   },
   language: {
     label: "Language",
@@ -253,7 +259,7 @@ const en: Messages = {
     deleteListTitle: "Delete list",
     deleteListMessage: (name, taskCount) =>
       taskCount > 0
-        ? `"${name}" will be deleted. Its ${taskCount === 1 ? "task" : `${taskCount} tasks`} will move to the Inbox.`
+        ? `"${name}" will be deleted. Its ${taskCount === 1 ? "task" : `${taskCount} tasks`} will move to "Other".`
         : `"${name}" will be deleted. It has no tasks.`,
     settings: "Settings",
   },
@@ -277,8 +283,10 @@ const en: Messages = {
     newTask: "New task",
     add: "Add",
     placeholderToday: "Add a task for today",
-    placeholderInbox: "Add to Inbox",
+    placeholderOther: 'Add to "Other"',
     placeholderList: (name) => `Add to "${name}"`,
+    allEyebrow: "Tasks from all lists",
+    allSummary: (todo, done) => `${todo} to do · ${done} done`,
     empty: "No tasks yet. Add one in the box above.",
     emptyDone: "No completed tasks yet.",
     markDone: (title) => `Mark "${title}" as done`,

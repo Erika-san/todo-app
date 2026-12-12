@@ -90,11 +90,22 @@ export function SunIcon({ size = 18, className }: IconProps) {
   );
 }
 
-export function InboxIcon({ size = 18, className }: IconProps) {
+// 「その他」(トレイ)。デザイン v2 の All.html と同じ形
+export function TrayIcon({ size = 18, className }: IconProps) {
   return (
     <LineIcon size={size} className={className}>
       <path d="M22 12h-6l-2 3h-4l-2-3H2" />
-      <path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z" />
+      <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+    </LineIcon>
+  );
+}
+
+// 「すべて」(線のリスト)。デザイン v2 の All.html と同じ形
+export function ListLinesIcon({ size = 18, className }: IconProps) {
+  return (
+    <LineIcon size={size} className={className}>
+      <path d="M9 6h12M9 12h12M9 18h12" />
+      <path d="M4 6h.01M4 12h.01M4 18h.01" />
     </LineIcon>
   );
 }

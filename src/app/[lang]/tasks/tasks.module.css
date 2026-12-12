@@ -154,6 +154,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 「すべて」の見出しの上の小さな文字(デザイン v2 の All.html) */
+.eyebrow {
+  margin: 0 0 2px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui-m);
+  font-weight: var(--fw-ui-medium);
+  color: var(--text-3);
+}
+
+/* 「すべて」の右側の件数(バーなし、文字だけ) */
+.summary {
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui-m);
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 追加欄 */
 .quick {
   margin-top: 24px;

@@ -30,10 +30,10 @@ export const taskPriority = z.enum(["high", "medium", "low"], err("priorityInval
 
 export const taskStatus = z.enum(["todo", "done"], err("statusInvalid"));
 
-// リスト: リストの ID。null で「インボックス」(どのリストにも入れない)
+// リスト: リストの ID。null で「その他」(どのリストにも入れない)
 export const taskListId = z.uuid(err("listNotFound")).nullable();
 
-// POST /api/tasks … タイトルは必須。リスト(無ければインボックス)と期限は、開いているビューに合わせて画面が送る
+// POST /api/tasks … タイトルは必須。リスト(無ければ「その他」)と期限は、開いているビューに合わせて画面が送る
 export const createTaskSchema = z
   .object({ title: taskTitle, listId: taskListId.optional(), dueDate: taskDueDate.optional() }, BODY_ERROR)
   .strict();
@@ -55,7 +55,7 @@ export const updateTaskSchema = z
   .refine((v) => Object.keys(v).length > 0, err("noFields"));
 
 // GET /api/tasks の絞り込み(仕様書 第7章)
-//   ?listId=<リストの ID> または ?listId=inbox … そのリスト / インボックスのタスク
+//   ?listId=<リストの ID> または ?listId=inbox … そのリスト / 「その他」のタスク(inbox はステップ8までの呼び名。API の名前は変えない)
 //   ?view=today&today=YYYY-MM-DD … 期限が今日以前の未完了タスク(全リスト横断)。
 //     「今日」は利用者の端末の日付で決める(仕様書 第8章 ルール5)ので、画面が端末の日付を today で渡す
 //   ?status=todo|done … 未完了 / 完了だけ

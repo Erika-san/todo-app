@@ -1,20 +1,29 @@
-// タスク一覧のビュー(今日 / インボックス / 各リスト)と絞り込み(すべて / 未完了 / 完了)。ブラウザで使う。
+// タスク一覧のビュー(今日 / すべて / 各リスト / その他)と絞り込み(すべて / 未完了 / 完了)。ブラウザで使う。
 // どのビューを開いているかは URL に持たせる(再読み込みや「戻る」でも同じビューに戻れるように)
 //   /tasks?view=today(/tasks だけのときも「今日」) … 今日
-//   /tasks?view=inbox … インボックス
+//   /tasks?view=all … すべて(全リストと「その他」のタスク)
+//   /tasks?view=other … その他(どのリストにも入っていないタスク = list_id が空)。
+//     古い ?view=inbox(ステップ8までの「インボックス」)も「その他」として読む
 //   /tasks?list=<リストの ID> … そのリスト
 //   上のどれにも &status=todo / &status=done を付けると「未完了」「完了」タブ(付けなければ「すべて」)
 import type { TaskDTO } from "@/lib/task-types";
 import { isOverdue } from "@/lib/dates";
 
-export type View = { kind: "today" } | { kind: "inbox" } | { kind: "list"; listId: string };
+export type View = { kind: "today" } | { kind: "all" } | { kind: "other" } | { kind: "list"; listId: string };
 export type StatusFilter = "all" | "todo" | "done";
 
 export function parseView(params: URLSearchParams): View {
   const listId = params.get("list");
   if (listId) return { kind: "list", listId };
-  if (params.get("view") === "inbox") return { kind: "inbox" };
+  const view = params.get("view");
+  if (view === "all") return { kind: "all" };
+  if (view === "other" || view === "inbox") return { kind: "other" };
   return { kind: "today" };
+}
+
+// 古い URL(?view=inbox)かどうか。画面が URL を ?view=other に直すために使う
+export function isLegacyInboxUrl(params: URLSearchParams): boolean {
+  return !params.get("list") && params.get("view") === "inbox";
 }
 
 export function parseStatus(params: URLSearchParams): StatusFilter {
@@ -57,7 +66,9 @@ export function tasksInView(tasks: TaskDTO[], view: View, today: string | null):
     case "today":
       if (today === null) return [];
       return tasks.filter((t) => isTodayTodo(t, today) || isDoneToday(t, today));
-    case "inbox":
+    case "all":
+      return tasks;
+    case "other":
       return tasks.filter((t) => t.listId === null);
     case "list":
       return tasks.filter((t) => t.listId === view.listId);
@@ -71,7 +82,8 @@ export function sidebarCounts(tasks: TaskDTO[], today: string | null) {
   for (const t of todo) if (t.listId) byList.set(t.listId, (byList.get(t.listId) ?? 0) + 1);
   return {
     today: today === null ? null : todo.filter((t) => isTodayTodo(t, today)).length,
-    inbox: todo.filter((t) => t.listId === null).length,
+    all: todo.length,
+    other: todo.filter((t) => t.listId === null).length,
     byList,
   };
 }

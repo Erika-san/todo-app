@@ -77,7 +77,7 @@ export async function updateList(userId: string, id: string, input: UpdateListIn
   return list ? { list: toListDTO(list) } : { error: "not-found" };
 }
 
-// 削除。中のタスクは DB の ON DELETE SET NULL で list_id が空(インボックス)になり、消えずに残る
+// 削除。中のタスクは DB の ON DELETE SET NULL で list_id が空(「その他」)になり、消えずに残る
 export async function deleteList(userId: string, id: string): Promise<boolean> {
   const { count } = await getPrisma().list.deleteMany({ where: { id, userId } });
   return count > 0;

@@ -90,7 +90,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
       <div className={styles.head}>
         <span className={styles.crumb}>
           {list ? <i className={styles.swatch} style={{ "--c": list.color } as CSSProperties} /> : null}
-          {list?.name ?? t.common.inbox}
+          {list?.name ?? t.common.other}
         </span>
         <button type="button" className={styles.back} onClick={onClose}>
           <BackIcon />
@@ -198,7 +198,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
             </div>
           </dd>
 
-          {/* リスト(インボックスか、どれか1つのリスト) */}
+          {/* リスト(どれか1つのリストか「その他」) */}
           <dt>
             <FolderIcon size={18} className={styles.propIcon} />
             <label htmlFor="detail-list">{t.panel.list}</label>
@@ -214,12 +214,13 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
                 value={task.listId ?? ""}
                 onChange={(e) => void onUpdate({ listId: e.target.value || null })}
               >
-                <option value="">{t.common.inbox}</option>
                 {lists.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
                   </option>
                 ))}
+                {/* 「その他」はサイドバーと同じく一番下 */}
+                <option value="">{t.common.other}</option>
               </select>
               <ChevronDownIcon className={styles.selectChevron} />
             </div>

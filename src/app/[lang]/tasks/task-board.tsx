@@ -1,7 +1,7 @@
 "use client";
 // タスク一覧の画面(S-03)と詳細パネル(S-04)。
 // 追加・編集・完了・削除は「先に画面を変えて、後から保存」(仕様書 第9章の楽観的更新)。失敗したら元に戻してエラーを出す。
-// どのビュー(今日 / インボックス / 各リスト)と絞り込みタブを開いているかは URL の ? 以降に持つ(src/lib/views.ts)。
+// どのビュー(今日 / すべて / 各リスト / その他)と絞り込みタブを開いているかは URL の ? 以降に持つ(src/lib/views.ts)。
 // タスクは全部を一度に読み込み、ビューの切り替えは画面の中で絞る(ページを読み直さないので速い)。
 // 設定(S-05)を開いているあいだは URL が /tasks/settings になる
 import {
@@ -23,6 +23,7 @@ import type { Lang } from "@/i18n/config";
 import { useI18n } from "@/i18n/client";
 import { errorText, type ErrorKey } from "@/i18n/messages";
 import {
+  isLegacyInboxUrl,
   parseStatus,
   parseView,
   sectionsFor,
@@ -123,7 +124,13 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
   const status = parseStatus(searchParams);
   const currentList = view.kind === "list" ? lists.find((l) => l.id === view.listId) : undefined;
   const viewName =
-    view.kind === "today" ? t.common.today : view.kind === "inbox" ? t.common.inbox : (currentList?.name ?? "");
+    view.kind === "today"
+      ? t.common.today
+      : view.kind === "all"
+        ? t.common.all
+        : view.kind === "other"
+          ? t.common.other
+          : (currentList?.name ?? "");
 
   const selectedId = pathname.match(DETAIL_PATH)?.[1] ?? null;
   const selected = selectedId ? (tasks.find((t) => t.id === selectedId) ?? null) : null;
@@ -156,12 +163,20 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
 
   useEffect(() => {
     if (!listMissing) return;
-    // 今の URL で確かめ直す(リストを消したときは、すでにインボックスの URL に変えてあるので、そのままにする)
+    // 今の URL で確かめ直す(リストを消したときは、すでに「その他」の URL に変えてあるので、そのままにする)
     const current = parseView(new URLSearchParams(window.location.search));
     if (current.kind === "list" && !lists.some((l) => l.id === current.listId)) {
       window.history.replaceState(null, "", `${window.location.pathname}${viewSearch({ kind: "today" })}`);
     }
   }, [listMissing, lists]);
+
+  // 古い URL(?view=inbox。ステップ8までの「インボックス」)は、「その他」の URL(?view=other)に直す
+  const legacyInbox = isLegacyInboxUrl(searchParams);
+  useEffect(() => {
+    if (!legacyInbox) return;
+    const params = new URLSearchParams(window.location.search);
+    window.history.replaceState(null, "", `${window.location.pathname}${viewSearch({ kind: "other" }, parseStatus(params))}`);
+  }, [legacyInbox]);
 
   // --- 詳細パネルを開く・閉じる ---
   function openTask(id: string) {
@@ -387,16 +402,16 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
     }
   }
 
-  // --- リストの削除。中のタスクはインボックスへ移る(仕様書 第8章 ルール3) ---
+  // --- リストの削除。中のタスクは「その他」へ移る(仕様書 第8章 ルール3) ---
   async function deleteList(list: ListDTO) {
     setListError(null);
     const index = lists.findIndex((l) => l.id === list.id);
     const movedIds = tasks.filter((t) => t.listId === list.id).map((t) => t.id);
-    // 1. 先に画面から消し、中のタスクをインボックスへ。そのリストを開いていたらインボックスを開く
+    // 1. 先に画面から消し、中のタスクを「その他」へ。そのリストを開いていたら「その他」を開く
     setLists((prev) => prev.filter((l) => l.id !== list.id));
     setTasks((prev) => prev.map((t) => (t.listId === list.id ? { ...t, listId: null } : t)));
     if (view.kind === "list" && view.listId === list.id) {
-      window.history.replaceState(null, "", `/tasks${viewSearch({ kind: "inbox" })}`);
+      window.history.replaceState(null, "", `/tasks${viewSearch({ kind: "other" })}`);
     }
     // 2. 削除する
     try {
@@ -432,9 +447,9 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
   const placeholder =
     view.kind === "today"
       ? t.board.placeholderToday
-      : view.kind === "inbox"
-        ? t.board.placeholderInbox
-        : t.board.placeholderList(viewName);
+      : view.kind === "list"
+        ? t.board.placeholderList(viewName)
+        : t.board.placeholderOther; // 「すべて」と「その他」から追加すると「その他」に入る
 
   return (
     <div className={`${styles.app} ${selected ? styles.hasPanel : ""}`}>
@@ -469,10 +484,21 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
         <div className={styles.mainInner}>
           <header className={styles.pageHead}>
             <div className={styles.titleRow}>
-              <h1>{viewName}</h1>
+              {view.kind === "all" ? (
+                // 「すべて」: 見出しの上に小さく「全リストのタスク」(デザイン v2 の All.html)
+                <div>
+                  <p className={styles.eyebrow}>{t.board.allEyebrow}</p>
+                  <h1>{viewName}</h1>
+                </div>
+              ) : (
+                <h1>{viewName}</h1>
+              )}
               {view.kind === "today" && today && <span className={styles.date}>{headingDate(today, lang)}</span>}
             </div>
-            {tabCounts.all > 0 && (
+            {view.kind === "all" ? (
+              // 「すべて」はバーを出さず、文字だけ「未完了 ○件・完了 ○件」
+              <span className={styles.summary}>{t.board.allSummary(tabCounts.todo, tabCounts.done)}</span>
+            ) : tabCounts.all > 0 && (
               <div className={styles.progress}>
                 <div
                   className={styles.bar}
@@ -571,7 +597,8 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
                         key={t.id}
                         task={t}
                         today={today}
-                        showList={view.kind === "today"}
+                        showList={view.kind === "today" || view.kind === "all"}
+                        inTodayView={view.kind === "today"}
                         list={t.listId ? lists.find((l) => l.id === t.listId) : undefined}
                         selected={t.id === selectedId}
                         onOpen={openTask}
@@ -653,6 +680,7 @@ function TaskRow({
   task,
   today,
   showList,
+  inTodayView,
   list,
   selected,
   onOpen,
@@ -660,7 +688,8 @@ function TaskRow({
 }: {
   task: TaskDTO;
   today: string | null;
-  showList: boolean; // 「今日」ビューでは、行にリスト名を出す(仕様書 第5章)
+  showList: boolean; // 「今日」と「すべて」では、行にリスト名を出す(仕様書 第5章)
+  inTodayView: boolean;
   list: ListDTO | undefined;
   selected: boolean;
   onOpen: (id: string) => void;
@@ -672,7 +701,7 @@ function TaskRow({
   const isHigh = task.priority === "high";
   const overdue = today !== null && isOverdue(task, today);
   // 「今日」ビューの「今日」の行には、期限の「今日」は出さない(見出しでわかるため)
-  const showDue = task.dueDate !== null && today !== null && !(showList && task.dueDate === today);
+  const showDue = task.dueDate !== null && today !== null && !(inTodayView && task.dueDate === today);
   const hasMeta = showDue || showList || task.description;
   return (
     <li
@@ -712,7 +741,7 @@ function TaskRow({
             {showList && (
               <span>
                 {list && <i className={styles.swatch} style={colorStyle(list.color)} aria-hidden="true" />}
-                {list?.name ?? t.common.inbox}
+                {list?.name ?? t.common.other}
               </span>
             )}
             {task.description && (

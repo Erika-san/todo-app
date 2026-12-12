@@ -1,4 +1,4 @@
-// PATCH /api/lists/:id … 名前・色の変更 / DELETE … 削除(中のタスクはインボックスへ)
+// PATCH /api/lists/:id … 名前・色の変更 / DELETE … 削除(中のタスクは「その他」へ)
 // 他人のリスト・存在しない ID は、どれも同じ 404
 import { deleteList, updateList } from "@/lib/lists";
 import { errorResponse, isUuid, listNotFound, parseJson, requireApiUser } from "@/lib/api";

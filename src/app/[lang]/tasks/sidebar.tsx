@@ -1,6 +1,7 @@
 "use client";
 // サイドバー(PC は左に常に表示、スマホは ☰ で開くメニューの中身)。
-// 今日・インボックス・リスト一覧(それぞれ未完了数)と、リストの追加・名前変更・色・削除(仕様書 F-10)。
+// 今日・すべて・リスト一覧・その他(それぞれ未完了数)と、リストの追加・名前変更・色・削除(仕様書 F-10)。
+// 「その他」(どのリストにも入っていないタスク)はリストではないので、いつもリスト欄の一番下に置き、「…」メニューは付けない。
 // 下には「設定」とアカウント(名前・メール)。ログアウトは設定の中にある
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { LIST_COLORS, type ListDTO } from "@/lib/list-types";
@@ -9,14 +10,14 @@ import { sameView, viewSearch, type View } from "@/lib/views";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/messages";
 import { ConfirmDialog } from "./confirm-dialog";
-import { AlertIcon, CheckIcon, CloseIcon, DotsIcon, GearIcon, InboxIcon, PencilIcon, PlusIcon, SunIcon, TrashIcon } from "./icons";
+import { AlertIcon, CheckIcon, CloseIcon, DotsIcon, GearIcon, ListLinesIcon, PencilIcon, PlusIcon, SunIcon, TrashIcon, TrayIcon } from "./icons";
 import styles from "./sidebar.module.css";
 
 type Props = {
   variant: "sidebar" | "drawer";
   user: { name: string; email: string };
   lists: ListDTO[];
-  counts: { today: number | null; inbox: number; byList: Map<string, number> };
+  counts: { today: number | null; all: number; other: number; byList: Map<string, number> };
   taskCountInList: (listId: string) => number;
   view: View;
   onNavigate: (view: View) => void;
@@ -85,10 +86,10 @@ export function Sidebar(props: Props) {
             </a>
           </li>
           <li>
-            <a className={styles.navItem} {...link({ kind: "inbox" })}>
-              <InboxIcon className={styles.navIcon} />
-              <span className={styles.label}>{t.common.inbox}</span>
-              <span className={styles.count}>{counts.inbox}</span>
+            <a className={styles.navItem} {...link({ kind: "all" })}>
+              <ListLinesIcon className={styles.navIcon} />
+              <span className={styles.label}>{t.common.all}</span>
+              <span className={styles.count}>{counts.all}</span>
             </a>
           </li>
         </ul>
@@ -130,6 +131,13 @@ export function Sidebar(props: Props) {
               </li>
             ),
           )}
+          <li>
+            <a className={styles.navItem} {...link({ kind: "other" })}>
+              <TrayIcon className={styles.navIcon} />
+              <span className={styles.label}>{t.common.other}</span>
+              <span className={styles.count}>{counts.other}</span>
+            </a>
+          </li>
           <li>
             {adding ? (
               <NameForm
