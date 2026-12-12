@@ -19,7 +19,7 @@ type Props = {
   lists: ListDTO[];
   counts: { today: number | null; all: number; other: number; byList: Map<string, number> };
   taskCountInList: (listId: string) => number;
-  view: View;
+  view: View | null; // 今いるビュー(検索中は null で、どの項目にも印を付けない)
   onNavigate: (view: View) => void;
   onClose?: () => void; // スマホのメニューを閉じる
   onCreateList: (name: string) => Promise<string | null>; // 失敗したらエラー文言を返す
@@ -51,7 +51,7 @@ export function Sidebar(props: Props) {
   function link(target: View) {
     return {
       href: `/tasks${viewSearch(target)}`,
-      "aria-current": sameView(view, target) ? ("page" as const) : undefined,
+      "aria-current": view && sameView(view, target) ? ("page" as const) : undefined,
       onClick: (e: MouseEvent<HTMLAnchorElement>) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
         e.preventDefault();

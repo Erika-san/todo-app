@@ -7,6 +7,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,8 +15,10 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { sortTasks, type SortKey, type TaskDTO } from "@/lib/task-types";
+import { parseTerms, searchTasks, type SearchMatch } from "@/lib/search";
 import { writeSortCookie } from "@/lib/sort";
 import type { ListDTO } from "@/lib/list-types";
 import { createTaskSchema } from "@/lib/validation/task";
@@ -25,6 +28,7 @@ import { useI18n } from "@/i18n/client";
 import { errorText, type ErrorKey } from "@/i18n/messages";
 import {
   isLegacyInboxUrl,
+  parseQuery,
   parseStatus,
   parseView,
   sectionsFor,
@@ -38,8 +42,22 @@ import { TaskPanel, type TaskPatch } from "./task-panel";
 import { Sidebar } from "./sidebar";
 import { Settings } from "./settings";
 import { SortMenu } from "./sort-menu";
-import { AlertIcon, CalendarIcon, ChevronDownIcon, FlagIcon, MemoIcon, MenuIcon, PlusIcon } from "./icons";
+import { Highlighted, SearchBar, SearchBefore, SearchEmpty, SearchExitHint, SearchHead } from "./search-box";
+import {
+  AlertIcon,
+  CalendarIcon,
+  ChevronDownIcon,
+  FlagIcon,
+  MemoIcon,
+  MenuIcon,
+  PlusIcon,
+  SearchIcon,
+} from "./icons";
 import styles from "./tasks.module.css";
+
+// 検索の言葉を URL に書くのは、打ち終わって少し待ってから(1文字ごとに書き換えない)
+const SEARCH_URL_DELAY = 300;
+const isMobile = () => window.matchMedia("(max-width: 767px)").matches;
 
 type Props = {
   user: { name: string; email: string };
@@ -158,12 +176,61 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
   const counts = sidebarCounts(tasks, today);
   const waitingForToday = view.kind === "today" && today === null;
 
-  // --- ビューの切り替え(URL だけを変える。ページの読み直しはしない) ---
-  const navigate = useCallback((next: View) => {
-    openedFromList.current = false;
-    window.history.pushState(null, "", `/tasks${viewSearch(next)}`);
-    setDrawerOpen(false);
+  // --- 検索(仕様書 F-13)。読み込み済みの全タスクから、ブラウザの中で探す ---
+  // URL の &q= は再読み込み・「戻る」用。画面は手元の状態(searchOpen・searchInput・searchQuery)で動かし、
+  // URL へは少し待ってから書く。「戻る」「進む」で URL が変わったときは、URL に合わせ直す(下の popstate)
+  const initialQuery = parseQuery(searchParams);
+  const [searchOpen, setSearchOpen] = useState(initialQuery !== null);
+  const [searchInput, setSearchInput] = useState(initialQuery ?? ""); // 入力欄の文字(変換中も含む)
+  const [searchQuery, setSearchQuery] = useState(initialQuery ?? ""); // 実際に探す言葉(変換が確定したもの)
+  const [searchDoneCollapsed, setSearchDoneCollapsed] = useState(false);
+  const searchOpenRef = useRef(initialQuery !== null); // 同じ操作の中で2回開かないように、すぐ読める形でも持つ
+  const searchPushed = useRef(false); // 検索を始めたときに履歴を1つ積んだか(やめるときに「戻る」を使う)
+  const searchTimer = useRef<number | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+
+  const cancelSearchUrl = useCallback(() => {
+    if (searchTimer.current !== null) window.clearTimeout(searchTimer.current);
+    searchTimer.current = null;
   }, []);
+
+  // 検索の状態を「閉じた」にする(URL は呼ぶ側で変える)
+  const resetSearch = useCallback(() => {
+    cancelSearchUrl();
+    searchOpenRef.current = false;
+    searchPushed.current = false;
+    setSearchOpen(false);
+    setSearchInput("");
+    setSearchQuery("");
+  }, [cancelSearchUrl]);
+
+  const matches = useMemo(
+    () => (searchOpen ? searchTasks(tasks, searchQuery) : new Map<string, SearchMatch>()),
+    [searchOpen, tasks, searchQuery],
+  );
+  const hasTerms = searchOpen && parseTerms(searchQuery).length > 0;
+  // 結果は「未完了 / 完了」に分け、区切りの中は選んでいる並び順(締切日順 / 作成日順)
+  const searchSections = hasTerms
+    ? sectionsFor(
+        tasks.filter((t) => matches.has(t.id)),
+        { kind: "all" },
+        "all",
+        today,
+        sort,
+      )
+    : [];
+
+  // --- ビューの切り替え(URL だけを変える。ページの読み直しはしない)。検索中なら検索をやめる ---
+  const navigate = useCallback(
+    (next: View) => {
+      openedFromList.current = false;
+      resetSearch();
+      window.history.pushState(null, "", `/tasks${viewSearch(next)}`);
+      setDrawerOpen(false);
+    },
+    [resetSearch],
+  );
 
   function setStatus(next: StatusFilter) {
     // タブの切り替えは履歴に積まない(「戻る」で前のビューに戻れるように)
@@ -175,7 +242,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
     // 今の URL で確かめ直す(リストを消したときは、すでに「その他」の URL に変えてあるので、そのままにする)
     const current = parseView(new URLSearchParams(window.location.search));
     if (current.kind === "list" && !lists.some((l) => l.id === current.listId)) {
-      window.history.replaceState(null, "", `${window.location.pathname}${viewSearch({ kind: "today" })}`);
+      window.history.replaceState(null, "", `${window.location.pathname}${viewSearch({ kind: "today" }, "all", parseQuery(new URLSearchParams(window.location.search)))}`);
     }
   }, [listMissing, lists]);
 
@@ -184,12 +251,140 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
   useEffect(() => {
     if (!legacyInbox) return;
     const params = new URLSearchParams(window.location.search);
-    window.history.replaceState(null, "", `${window.location.pathname}${viewSearch({ kind: "other" }, parseStatus(params))}`);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${viewSearch({ kind: "other" }, parseStatus(params), parseQuery(params))}`,
+    );
   }, [legacyInbox]);
+
+  // --- 検索を始める・言葉を変える・やめる ---
+  // 始めるときだけ履歴を1つ積む(「戻る」で検索をやめられるように)。詳細を開いていたら閉じる
+  function startSearch(q: string) {
+    searchOpenRef.current = true;
+    searchPushed.current = selectedId === null; // 詳細から始めたときは、やめるときに「戻る」を使わない
+    openedFromList.current = false;
+    window.history.pushState(null, "", `/tasks${viewSearch(view, status, q)}`);
+    setSearchOpen(true);
+    setSearchDoneCollapsed(false);
+  }
+
+  // 言葉を URL に書く(少し待ってから。詳細を開いていれば、その URL のまま q だけ変える)
+  function writeSearchUrl(q: string) {
+    cancelSearchUrl();
+    searchTimer.current = window.setTimeout(() => {
+      searchTimer.current = null;
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has("q")) return; // その間に検索をやめていた
+      params.set("q", q);
+      window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    }, SEARCH_URL_DELAY);
+  }
+
+  // 書きかけの言葉を、すぐ URL に書く(詳細を開く前など)
+  function flushSearchUrl() {
+    if (searchTimer.current === null) return;
+    cancelSearchUrl();
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("q")) return;
+    params.set("q", searchQuery);
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+  }
+
+  // 探す言葉が決まったとき(1文字ごと。日本語の変換中は確定してから)
+  function applySearch(value: string) {
+    setSearchQuery(value);
+    if (!searchOpenRef.current) {
+      // PC: 1文字目を打ったら検索を始める(空白だけのときは始めない)
+      if (value.trim() !== "") startSearch(value);
+      return;
+    }
+    // PC で入力を全部消したら、検索をやめて元の画面に戻る(スマホは ‹ で戻るので、空でも検索の画面のまま)
+    if (value === "" && !isMobile()) {
+      stopSearch();
+      return;
+    }
+    writeSearchUrl(value);
+  }
+
+  function onSearchInput(value: string, composing: boolean) {
+    setSearchInput(value);
+    if (!composing) applySearch(value);
+  }
+
+  // スマホの虫眼鏡: 検索の画面に切り替えて、すぐ入力できるようにする。
+  // iPhone でキーボードを開くため、押した処理の中で画面を描き、そのまま入力欄にカーソルを入れる
+  function openMobileSearch() {
+    flushSync(() => {
+      setSearchInput("");
+      setSearchQuery("");
+      startSearch("");
+    });
+    searchInputRef.current?.focus();
+    window.scrollTo(0, 0);
+  }
+
+  // 検索をやめて、検索を始める前の画面に戻る(PC の ×・Esc、スマホの ‹)
+  function stopSearch() {
+    const wasOpen = searchOpenRef.current;
+    const canGoBack = searchPushed.current && (selectedId === null || openedFromList.current);
+    const steps = selectedId === null ? 1 : 2; // 結果から詳細を開いていたら、その分も戻る
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); // 詳細の入力中なら先に保存させる
+    flushSync(() => resetSearch());
+    if (wasOpen) {
+      openedFromList.current = false;
+      if (canGoBack) window.history.go(-steps);
+      else window.history.replaceState(null, "", `/tasks${viewSearch(view, status)}`);
+    }
+    // 次の操作の場所へカーソルを戻す(PC は検索欄、スマホは虫眼鏡)
+    if (isMobile()) searchButtonRef.current?.focus();
+    else searchInputRef.current?.focus();
+  }
+
+  // スマホの ×: 入力だけを消して、カーソルは入力欄に残す
+  function clearSearch() {
+    setSearchInput("");
+    setSearchQuery("");
+    if (searchOpenRef.current) writeSearchUrl("");
+    searchInputRef.current?.focus();
+  }
+
+  // 「戻る」「進む」で URL が変わったら、検索の状態を URL に合わせる
+  useEffect(() => {
+    const onPop = () => {
+      const q = parseQuery(new URLSearchParams(window.location.search));
+      cancelSearchUrl();
+      searchOpenRef.current = q !== null;
+      if (q === null) searchPushed.current = false;
+      setSearchOpen(q !== null);
+      setSearchInput(q ?? "");
+      setSearchQuery(q ?? "");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [cancelSearchUrl]);
+
+  // 検索中の Esc で検索をやめる(詳細パネル・ダイアログ・メニューが開いているときは、そちらが先に閉じる)
+  const stopSearchRef = useRef(stopSearch);
+  useEffect(() => {
+    stopSearchRef.current = stopSearch;
+  });
+  useEffect(() => {
+    if (!searchOpen || selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault(); // 入力欄の「Esc で文字を消す」ではなく、検索をやめる
+      stopSearchRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [searchOpen, selected]);
 
   // --- 詳細パネルを開く・閉じる ---
   function openTask(id: string) {
     if (id === selectedId) return;
+    flushSearchUrl(); // 打ちかけの検索の言葉も URL に入れてから開く(閉じたとき同じ結果に戻れるように)
     const url = `/tasks/${id}${window.location.search}`;
     if (selectedId) {
       window.history.replaceState(null, "", url);
@@ -420,7 +615,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
     setLists((prev) => prev.filter((l) => l.id !== list.id));
     setTasks((prev) => prev.map((t) => (t.listId === list.id ? { ...t, listId: null } : t)));
     if (view.kind === "list" && view.listId === list.id) {
-      window.history.replaceState(null, "", `/tasks${viewSearch({ kind: "other" })}`);
+      window.history.replaceState(null, "", `/tasks${viewSearch({ kind: "other" }, "all", parseQuery(new URLSearchParams(window.location.search)))}`);
     }
     // 2. 削除する
     try {
@@ -443,7 +638,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
     user,
     lists,
     counts,
-    view,
+    view: searchOpen ? null : view, // 検索中は、サイドバーのどの項目にも印を付けない
     taskCountInList: (listId: string) => tasks.filter((t) => t.listId === listId).length,
     onNavigate: navigate,
     onCreateList: createList,
@@ -472,25 +667,120 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
         <Sidebar variant="drawer" {...sidebarProps} onClose={closeDrawer} />
       </Drawer>
 
-      <main className={styles.main}>
-        {/* スマホの上部バー(サイドバーの代わり) */}
-        <header className={styles.mobileTop}>
-          <button
-            type="button"
-            className={styles.menuButton}
-            aria-label={t.nav.openMenu}
-            aria-haspopup="dialog"
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen(true)}
-          >
-            <MenuIcon />
-          </button>
-          <div className={styles.avatar} aria-hidden="true">
-            {displayName.slice(0, 1).toUpperCase()}
-          </div>
-        </header>
+      <main className={`${styles.main} ${searchOpen ? styles.searching : ""}`}>
+        {/* スマホの上部バー(サイドバーの代わり)。検索中は、代わりに検索欄を出す */}
+        {!searchOpen && (
+          <header className={styles.mobileTop}>
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label={t.nav.openMenu}
+              aria-haspopup="dialog"
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(true)}
+            >
+              <MenuIcon />
+            </button>
+            <div className={styles.topRight}>
+              <button
+                ref={searchButtonRef}
+                type="button"
+                className={styles.menuButton}
+                aria-label={t.search.label}
+                onClick={openMobileSearch}
+              >
+                <SearchIcon size={22} strokeWidth={1.75} />
+              </button>
+              <div className={styles.avatar} aria-hidden="true">
+                {displayName.slice(0, 1).toUpperCase()}
+              </div>
+            </div>
+          </header>
+        )}
 
         <div className={styles.mainInner}>
+          <SearchBar
+            inputRef={searchInputRef}
+            open={searchOpen}
+            value={searchInput}
+            onInput={onSearchInput}
+            onCompositionEnd={applySearch}
+            onStop={stopSearch}
+            onClear={clearSearch}
+          />
+
+          {searchOpen ? (
+            <>
+              {/* 結果の件数・見つからないことを、読み上げでも伝える */}
+              <p className={styles.srOnly} role="status">
+                {hasTerms ? (matches.size > 0 ? t.search.count(matches.size) : t.search.notFound(searchQuery.trim())) : ""}
+              </p>
+              {!hasTerms ? (
+                <SearchBefore />
+              ) : matches.size === 0 ? (
+                <SearchEmpty query={searchQuery.trim()} />
+              ) : (
+                <>
+                  <SearchHead query={searchQuery.trim()} count={matches.size} />
+                  {searchSections.map((section) => {
+                    const collapsed = section.done && searchDoneCollapsed;
+                    const sectionId = `search-${section.key}`;
+                    return (
+                      <section key={section.key} className={styles.section} aria-labelledby={`sec-${sectionId}`}>
+                        {section.done ? (
+                          <h2 className={styles.secH} id={`sec-${sectionId}`}>
+                            <button
+                              type="button"
+                              className={`${styles.toggle} ${collapsed ? styles.toggleClosed : ""}`}
+                              aria-expanded={!collapsed}
+                              aria-controls={`rows-${sectionId}`}
+                              onClick={() => setSearchDoneCollapsed((v) => !v)}
+                            >
+                              <ChevronDownIcon className={styles.toggleIcon} />
+                              {t.board.sections[section.key]}
+                              <span className={styles.n}>{section.tasks.length}</span>
+                            </button>
+                          </h2>
+                        ) : (
+                          <h2 className={styles.secH} id={`sec-${sectionId}`}>
+                            {t.board.sections[section.key]}
+                            <span className={styles.n}>{section.tasks.length}</span>
+                          </h2>
+                        )}
+                        <ul className={styles.rows} id={`rows-${sectionId}`} hidden={collapsed}>
+                          {section.tasks.map((task) => (
+                            <TaskRow
+                              key={task.id}
+                              task={task}
+                              today={today}
+                              showList
+                              inTodayView={false}
+                              showCreated={sort === "created"}
+                              list={task.listId ? lists.find((l) => l.id === task.listId) : undefined}
+                              selected={task.id === selectedId}
+                              match={matches.get(task.id)}
+                              onOpen={openTask}
+                              onToggle={(x) =>
+                                updateTask(x.id, { status: x.status === "done" ? "todo" : "done" }, "list")
+                              }
+                            />
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                  <SearchExitHint />
+                </>
+              )}
+              {listError && (
+                <p className={styles.formError} role="alert">
+                  <AlertIcon />
+                  {errorText(t, listError)}
+                </p>
+              )}
+            </>
+          ) : (
+          <>
           <header className={styles.pageHead}>
             <div className={styles.titleRow}>
               {view.kind === "all" ? (
@@ -625,6 +915,8 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
               );
             })
           )}
+          </>
+          )}
         </div>
       </main>
 
@@ -633,7 +925,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
           key={selected.id}
           task={selected}
           lists={lists}
-          backLabel={viewName}
+          backLabel={searchOpen ? t.search.results : viewName}
           today={today}
           saved={savedTaskId === selected.id}
           error={panelError?.taskId === selected.id ? errorText(t, panelError.message) : null}
@@ -697,6 +989,7 @@ function TaskRow({
   showCreated,
   list,
   selected,
+  match,
   onOpen,
   onToggle,
 }: {
@@ -707,6 +1000,7 @@ function TaskRow({
   showCreated: boolean; // 作成日順のときは、行に作成日を出す(PC は右端、スマホは2段目の最後)
   list: ListDTO | undefined;
   selected: boolean;
+  match?: SearchMatch; // 検索結果の行: 一致した所に色を付け、「タイトルに一致 / メモに一致」を出す
   onOpen: (id: string) => void;
   onToggle: (task: TaskDTO) => void;
 }) {
@@ -719,7 +1013,9 @@ function TaskRow({
   const showDue = task.dueDate !== null && today !== null && !(inTodayView && task.dueDate === today);
   // 作成日は端末の日付で出すので、端末の日付がわかってから(today が決まってから)出す
   const created = showCreated && today !== null ? t.panel.created(localMonthDay(task.createdAt, lang)) : null;
-  const hasMeta = showDue || showList || task.description || created;
+  // 検索結果では「メモあり」の代わりに「タイトルに一致 / メモに一致」を出す(デザイン v2 の Search.html)
+  const showMemoMark = !match && task.description;
+  const hasMeta = showDue || showList || showMemoMark || created || match;
   return (
     <li
       className={`${styles.task} ${isDone ? styles.isDone : ""} ${selected ? styles.isSelected : ""}`}
@@ -745,7 +1041,16 @@ function TaskRow({
         aria-current={selected ? "true" : undefined}
         onClick={() => onOpen(task.id)}
       >
-        <span className={`${styles.taskTitle} ${isHigh && !isDone ? styles.isStrong : ""}`}>{task.title}</span>
+        <span className={`${styles.taskTitle} ${isHigh && !isDone ? styles.isStrong : ""}`}>
+          {match ? <Highlighted text={task.title} ranges={match.titleRanges} /> : task.title}
+        </span>
+        {/* メモに一致したときは、メモの一致した所の前後を1行で出す */}
+        {match?.snippet && (
+          <span className={styles.snippet}>
+            {t.search.memoPrefix} {match.snippet.cutStart && "…"}
+            <Highlighted text={match.snippet.text} ranges={match.snippet.ranges} />
+          </span>
+        )}
         {hasMeta && (
           <span className={styles.meta}>
             {showDue && task.dueDate && today && (
@@ -761,12 +1066,13 @@ function TaskRow({
                 {list?.name ?? t.common.other}
               </span>
             )}
-            {task.description && (
+            {showMemoMark && (
               <span>
                 <MemoIcon />
                 {t.board.hasMemo}
               </span>
             )}
+            {match && <span>{match.field === "title" ? t.search.titleMatch : t.search.memoMatch}</span>}
             {created && <span className={styles.createdMeta}>{created}</span>}
           </span>
         )}

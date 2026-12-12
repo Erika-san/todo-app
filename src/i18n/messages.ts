@@ -119,6 +119,25 @@ const ja = {
     hasMemo: "メモあり",
     highPriority: "優先度 高",
   },
+  // 検索(仕様書 F-13)
+  search: {
+    label: "タスクを検索", // 入力欄の名前と案内文、スマホの虫眼鏡のボタン
+    results: "検索結果", // 結果から開いた詳細の「‹ 戻る」の文字
+    stop: "検索をやめる", // PC の ×
+    clear: "入力を消す", // スマホの ×
+    back: "検索をやめて戻る", // スマホの ‹
+    scope: "全リストのタイトルとメモから検索(完了も含む)",
+    before: "タイトルとメモを、全リストと完了済みまで探します",
+    heading: (q: string) => `「${q}」の検索結果`,
+    count: (n: number) => `${n}件見つかりました`,
+    titleMatch: "タイトルに一致",
+    memoMatch: "メモに一致",
+    memoPrefix: "メモ:",
+    notFound: (q: string) => `「${q}」は見つかりませんでした`,
+    notFoundHint: "タイトルとメモを、全リストと完了済みまで探しました。短い言葉や、別の言い方で試してみてください。",
+    exitPc: "× を押すか Esc キーで、元の画面に戻ります",
+    exitSp: "‹ で検索をやめて、元の画面に戻ります",
+  },
   panel: {
     label: "タスク詳細",
     markDone: "完了にする",
@@ -307,6 +326,24 @@ const en: Messages = {
     overdueSr: "(overdue)",
     hasMemo: "Has note",
     highPriority: "High priority",
+  },
+  search: {
+    label: "Search tasks",
+    results: "Search results",
+    stop: "Close search",
+    clear: "Clear search",
+    back: "Close search and go back",
+    scope: "Titles and notes in all lists, including done tasks",
+    before: "Searches titles and notes in all lists, including done tasks",
+    heading: (q) => `Results for "${q}"`,
+    count: (n) => (n === 1 ? "1 task found" : `${n} tasks found`),
+    titleMatch: "Title match",
+    memoMatch: "Note match",
+    memoPrefix: "Note:",
+    notFound: (q) => `No results for "${q}"`,
+    notFoundHint: "We searched titles and notes in all lists, including done tasks. Try a shorter word or different wording.",
+    exitPc: "Press × or Esc to go back",
+    exitSp: "Tap ‹ to close search and go back",
   },
   panel: {
     label: "Task details",

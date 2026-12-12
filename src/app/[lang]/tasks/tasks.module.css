@@ -904,3 +904,52 @@
     inset: -8px 0;
   }
 }
+
+/* ---------- 検索(仕様書 F-13。デザイン v2 の Search.html・MobileSearch.html) ---------- */
+/* スマホの上部バーの右側(虫眼鏡と頭文字の丸) */
+.topRight {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 検索結果の行: メモの一致した所の前後(1行。はみ出したら「…」) */
+.snippet {
+  display: block;
+  align-self: stretch;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+  font-size: var(--fs-ui-m);
+  line-height: 1.5;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.isDone .snippet {
+  color: var(--text-3);
+}
+
+.isSelected .snippet {
+  background: var(--surface);
+}
+
+@media (max-width: 767px) {
+  /* 検索中は追加バーを出さないので、下の余白とぼかしも要らない */
+  .main.searching {
+    padding-bottom: 40px;
+  }
+
+  .main.searching::after {
+    display: none;
+  }
+
+  /* 検索中のエラーは画面の下に出す(追加バーが無いため) */
+  .searching .formError {
+    bottom: 24px;
+  }
+}

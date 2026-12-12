@@ -190,3 +190,13 @@ export function SortIcon({ size = 16, className }: IconProps) {
     </LineIcon>
   );
 }
+
+// 虫眼鏡(検索)
+export function SearchIcon({ size = 16, className, strokeWidth = 2 }: IconProps & { strokeWidth?: number }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+  );
+}

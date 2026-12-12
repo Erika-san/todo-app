@@ -6,8 +6,11 @@
 //     古い ?view=inbox(ステップ8までの「インボックス」)も「その他」として読む
 //   /tasks?list=<リストの ID> … そのリスト
 //   上のどれにも &status=todo / &status=done を付けると「未完了」「完了」タブ(付けなければ「すべて」)
+//   検索中は &q=<言葉> を足す(仕様書 F-13)。?view= の部分は「検索をやめたときに戻る先」として残す。
+//     q が空(&q=)のときは、検索の画面を開いて、まだ何も入れていない状態(スマホで虫眼鏡を押した直後)
 import { sortTasks, type SortKey, type TaskDTO } from "@/lib/task-types";
 import { isOverdue } from "@/lib/dates";
+import { SEARCH_MAX } from "@/lib/search";
 
 export type View = { kind: "today" } | { kind: "all" } | { kind: "other" } | { kind: "list"; listId: string };
 export type StatusFilter = "all" | "todo" | "done";
@@ -31,12 +34,19 @@ export function parseStatus(params: URLSearchParams): StatusFilter {
   return status === "todo" || status === "done" ? status : "all";
 }
 
-// ビューと絞り込みから URL の ? 以降を作る
-export function viewSearch(view: View, status: StatusFilter = "all"): string {
+// 検索の言葉。検索していなければ null
+export function parseQuery(params: URLSearchParams): string | null {
+  const q = params.get("q");
+  return q === null ? null : q.slice(0, SEARCH_MAX);
+}
+
+// ビューと絞り込み(と検索の言葉)から URL の ? 以降を作る
+export function viewSearch(view: View, status: StatusFilter = "all", q: string | null = null): string {
   const params = new URLSearchParams();
   if (view.kind === "list") params.set("list", view.listId);
   else params.set("view", view.kind);
   if (status !== "all") params.set("status", status);
+  if (q !== null) params.set("q", q);
   return `?${params.toString()}`;
 }
 

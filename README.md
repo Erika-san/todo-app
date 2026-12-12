@@ -41,6 +41,7 @@ The app can be shown in English or Japanese. These screenshots show the Japanese
 | F-10 | Lists | Create, rename, recolor, and delete lists. When you delete a list, its tasks move to "Other". |
 | F-11 | Filter | Show all, open, or done tasks. |
 | F-12 | Today view | Shows open tasks that are due today or earlier, from all lists. |
+| F-13 | Search | Search task titles and notes across all lists, including done tasks. Results are split into open and done, and the matching words are highlighted. |
 | F-14 | Sort | Sort by due date (soonest first) or by date created (newest first). Your choice is remembered on each device. |
 | F-19 | Language | Switch between English and Japanese in Settings, or at the top right of the log-in and sign-up screens. The app opens in English first and remembers your choice (in your account when logged in). |
 | F-20 | All | See tasks from every list and "Other" in one list, with the list name on each row. |
