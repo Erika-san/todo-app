@@ -1,0 +1,184 @@
+/* 並び替えのボタンとメニュー(デザイン v2 の All.html・Main.html・MobileList.html) */
+.wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.button {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui-m);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--t-color), border-color var(--t-color), color var(--t-color);
+}
+
+.button svg {
+  flex-shrink: 0;
+}
+
+.chevron {
+  transition: transform 150ms var(--ease-out, ease-out);
+}
+
+/* 青くするのはメニューを開いている間だけ */
+.button[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-press);
+  font-weight: var(--fw-ui-strong);
+}
+
+.button[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.button:active {
+  background: var(--press);
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: 240px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  transform-origin: top right;
+  animation: menu-in 150ms var(--ease-out, ease-out);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.item + .item {
+  margin-top: 2px;
+}
+
+.item[aria-checked="true"] {
+  background: var(--accent-soft);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.item:active {
+  background: var(--press);
+}
+
+.check {
+  width: 16px;
+  flex-shrink: 0;
+  display: flex;
+  color: var(--accent);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  font-size: var(--fs-ui-l);
+}
+
+.item[aria-checked="true"] .name {
+  font-weight: var(--fw-ui-strong);
+}
+
+.hint {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-ui-s);
+  color: var(--text-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:not([aria-expanded="true"]):hover {
+    border-color: var(--line-hover);
+    color: var(--text);
+  }
+
+  .item:not([aria-checked="true"]):hover {
+    background: var(--hover);
+  }
+}
+
+/* スマホ: タブの下に、枠なしで置く(MobileList.html)。押せる範囲は 44px */
+@media (max-width: 767px) {
+  .button:not([aria-expanded="true"]) {
+    border-color: transparent;
+    background: none;
+  }
+
+  .button {
+    height: 44px;
+    padding: 0 8px;
+    margin-left: -8px;
+  }
+
+  .menu {
+    left: 0;
+    right: auto;
+    width: min(300px, calc(100vw - 40px));
+    top: calc(100% + 4px);
+    transform-origin: top left;
+  }
+
+  .item {
+    min-height: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+
+  .chevron {
+    transition: none;
+  }
+}

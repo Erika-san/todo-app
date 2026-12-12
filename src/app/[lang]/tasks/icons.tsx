@@ -180,3 +180,13 @@ export function GlobeIcon({ size = 16, className }: IconProps) {
     </LineIcon>
   );
 }
+
+// 並び替え(線の長さが短くなっていく横線と、下向きの矢印)。デザイン v2 の Main.html と同じ形
+export function SortIcon({ size = 16, className }: IconProps) {
+  return (
+    <LineIcon size={size} className={className}>
+      <path d="M3 6h11M3 12h8M3 18h5" />
+      <path d="M18 8v12M15 17l3 3 3-3" />
+    </LineIcon>
+  );
+}

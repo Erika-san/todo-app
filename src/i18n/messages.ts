@@ -104,6 +104,13 @@ const ja = {
     // 「すべて」ページの見出しの上の小さな文字と、右の件数
     allEyebrow: "全リストのタスク",
     allSummary: (todo: number, done: number) => `未完了 ${todo}件・完了 ${done}件`,
+    // 並び替え(仕様書 F-14)。button はボタンの文字、menu はメニューの名前
+    sort: {
+      menu: "並び替え",
+      button: (name: string) => `並び替え: ${name}`,
+      due: { name: "締切日順", hint: "期限が近い順。期限なしは最後" },
+      created: { name: "作成日順", hint: "新しく作った順" },
+    },
     empty: "タスクはありません。入力欄から追加しましょう",
     emptyDone: "完了したタスクはまだありません",
     markDone: (title: string) => `「${title}」を完了にする`,
@@ -287,6 +294,12 @@ const en: Messages = {
     placeholderList: (name) => `Add to "${name}"`,
     allEyebrow: "Tasks from all lists",
     allSummary: (todo, done) => `${todo} to do · ${done} done`,
+    sort: {
+      menu: "Sort",
+      button: (name) => `Sort: ${name}`,
+      due: { name: "Due date", hint: "Soonest due first. No due date last" },
+      created: { name: "Date created", hint: "Newest first" },
+    },
     empty: "No tasks yet. Add one in the box above.",
     emptyDone: "No completed tasks yet.",
     markDone: (title) => `Mark "${title}" as done`,

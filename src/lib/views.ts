@@ -6,7 +6,7 @@
 //     古い ?view=inbox(ステップ8までの「インボックス」)も「その他」として読む
 //   /tasks?list=<リストの ID> … そのリスト
 //   上のどれにも &status=todo / &status=done を付けると「未完了」「完了」タブ(付けなければ「すべて」)
-import type { TaskDTO } from "@/lib/task-types";
+import { sortTasks, type SortKey, type TaskDTO } from "@/lib/task-types";
 import { isOverdue } from "@/lib/dates";
 
 export type View = { kind: "today" } | { kind: "all" } | { kind: "other" } | { kind: "list"; listId: string };
@@ -93,9 +93,17 @@ export function sidebarCounts(tasks: TaskDTO[], today: string | null) {
 export type SectionKey = "overdue" | "today" | "todo" | "done";
 export type Section = { key: SectionKey; tasks: TaskDTO[]; danger?: boolean; done?: boolean };
 
-export function sectionsFor(tasks: TaskDTO[], view: View, status: StatusFilter, today: string | null): Section[] {
-  const todo = status === "done" ? [] : tasks.filter((t) => t.status === "todo");
-  const done = status === "todo" ? [] : tasks.filter((t) => t.status === "done");
+// 区切りは並び順を変えても同じ(「今日」ビューの「期限切れ / 今日」も残す)。並び替えは各区切りの中だけにかける
+export function sectionsFor(
+  tasks: TaskDTO[],
+  view: View,
+  status: StatusFilter,
+  today: string | null,
+  sort: SortKey = "due",
+): Section[] {
+  const sorted = sortTasks(tasks, sort);
+  const todo = status === "done" ? [] : sorted.filter((t) => t.status === "todo");
+  const done = status === "todo" ? [] : sorted.filter((t) => t.status === "done");
   const sections: Section[] =
     view.kind === "today" && today !== null
       ? [

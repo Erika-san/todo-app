@@ -8,7 +8,7 @@ import type { CreateTaskInput, TaskQuery, UpdateTaskInput } from "@/lib/validati
 // リストを指定したのに、そのリストが自分のものでない(他人のリスト・存在しない ID)
 export type ListNotFound = { error: "list-not-found" };
 
-// 初期の並び順(仕様書 第2章)。src/lib/task-types.ts の compareTasks と同じ規則
+// 締切日順(仕様書 第2章。API はいつもこの順で返す)。src/lib/task-types.ts の compareTasks と同じ規則
 // status は DB の enum の定義順(todo → done)、priority も定義順(high → medium → low)で並ぶ
 const TASK_ORDER: Prisma.TaskOrderByWithRelationInput[] = [
   { status: "asc" },

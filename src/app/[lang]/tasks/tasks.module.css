@@ -313,6 +313,44 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 絞り込みタブと並び替え(PC は横並び、スマホは縦) */
+.filterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.filterRow .tabs {
+  margin-top: 0;
+}
+
+/* 作成日順のときの作成日。PC は行の右端、スマホは2段目の最後 */
+.createdSide {
+  flex-shrink: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui-s);
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* PC の2段目の作成日は、見えないが読み上げられる(右端の作成日は読み上げない) */
+.meta > .createdMeta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* PC: 2段目に作成日しか無いときは、2段目の上のすき間も消す */
+.meta:not(:has(> :not(.createdMeta))) {
+  margin-top: 0;
+}
+
 .empty {
   margin: 48px 0 0;
   text-align: center;
@@ -660,10 +698,37 @@
     padding-bottom: 0;
   }
 
-  .tabs {
-    display: flex;
+  .filterRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
     margin-top: 16px;
+  }
+
+  .filterRow .tabs {
+    display: flex;
     box-shadow: var(--shadow-float);
+  }
+
+  /* 並び替えのボタンの下は、すぐ一覧にする(ボタン自体が 44px あるため) */
+  .filterRow + .section {
+    margin-top: 12px;
+  }
+
+  .createdSide {
+    display: none;
+  }
+
+  .meta > .createdMeta {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .meta:not(:has(> :not(.createdMeta))) {
+    margin-top: 3px;
   }
 
   .tabs > button {

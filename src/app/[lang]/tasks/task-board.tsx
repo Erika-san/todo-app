@@ -15,10 +15,11 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { sortTasks, type TaskDTO } from "@/lib/task-types";
+import { sortTasks, type SortKey, type TaskDTO } from "@/lib/task-types";
+import { writeSortCookie } from "@/lib/sort";
 import type { ListDTO } from "@/lib/list-types";
 import { createTaskSchema } from "@/lib/validation/task";
-import { dueLabel, headingDate, isOverdue, todayLocal } from "@/lib/dates";
+import { dueLabel, headingDate, isOverdue, localMonthDay, todayLocal } from "@/lib/dates";
 import type { Lang } from "@/i18n/config";
 import { useI18n } from "@/i18n/client";
 import { errorText, type ErrorKey } from "@/i18n/messages";
@@ -36,6 +37,7 @@ import {
 import { TaskPanel, type TaskPatch } from "./task-panel";
 import { Sidebar } from "./sidebar";
 import { Settings } from "./settings";
+import { SortMenu } from "./sort-menu";
 import { AlertIcon, CalendarIcon, ChevronDownIcon, FlagIcon, MemoIcon, MenuIcon, PlusIcon } from "./icons";
 import styles from "./tasks.module.css";
 
@@ -44,6 +46,7 @@ type Props = {
   initialTasks: TaskDTO[];
   initialLists: ListDTO[];
   accountLang: Lang | null; // アカウントに保存した表示言語(null = まだ保存していない)
+  initialSort: SortKey; // この端末で選んだ並び順(cookie。サーバーで読んだもの)
 };
 
 // エラーは辞書のキーか、API から届いた文(その人の言語)。表示するときに errorText で文にする
@@ -100,13 +103,19 @@ const colorStyle = (color: string) => ({ "--c": color }) as CSSProperties;
 
 const TABS: StatusFilter[] = ["all", "todo", "done"];
 
-export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Props) {
+export function TaskBoard({ user, initialTasks, initialLists, accountLang, initialSort }: Props) {
   const { lang, t } = useI18n();
   const [tasks, setTasks] = useState<TaskDTO[]>(initialTasks);
   const [lists, setLists] = useState<ListDTO[]>(initialLists);
   const [title, setTitle] = useState("");
   const [titleError, setTitleError] = useState<string | null>(null);
   useAccountLanguage(accountLang);
+  // 並び順(締切日順 / 作成日順)。URL には入れず、cookie に覚える(仕様書 第2章)
+  const [sort, setSortState] = useState<SortKey>(initialSort);
+  function changeSort(next: SortKey) {
+    setSortState(next);
+    writeSortCookie(next);
+  }
   const [listError, setListError] = useState<string | null>(null);
   const [panelError, setPanelError] = useState<{ taskId: string; message: string } | null>(null);
   const [savedTaskId, setSavedTaskId] = useState<string | null>(null);
@@ -145,7 +154,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
     todo: inView.filter((t) => t.status === "todo").length,
     done: inView.filter((t) => t.status === "done").length,
   };
-  const sections = sectionsFor(inView, view, status, today);
+  const sections = sectionsFor(inView, view, status, today, sort);
   const counts = sidebarCounts(tasks, today);
   const waitingForToday = view.kind === "today" && today === null;
 
@@ -549,14 +558,17 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
             </p>
           )}
 
-          {/* 絞り込み(すべて / 未完了 / 完了)と件数 */}
-          <div className={styles.tabs} role="group" aria-label={t.board.filter}>
-            {TABS.map((key) => (
-              <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}>
-                {t.board.tabs[key]}
-                {!waitingForToday && <span className={styles.tabCount}>{tabCounts[key]}</span>}
-              </button>
-            ))}
+          {/* 絞り込み(すべて / 未完了 / 完了)と件数。並び替えは PC はタブの右、スマホはタブの下 */}
+          <div className={styles.filterRow}>
+            <div className={styles.tabs} role="group" aria-label={t.board.filter}>
+              {TABS.map((key) => (
+                <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}>
+                  {t.board.tabs[key]}
+                  {!waitingForToday && <span className={styles.tabCount}>{tabCounts[key]}</span>}
+                </button>
+              ))}
+            </div>
+            <SortMenu sort={sort} onChange={changeSort} />
           </div>
 
           {waitingForToday ? null : sections.length === 0 ? (
@@ -599,6 +611,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Pro
                         today={today}
                         showList={view.kind === "today" || view.kind === "all"}
                         inTodayView={view.kind === "today"}
+                        showCreated={sort === "created"}
                         list={t.listId ? lists.find((l) => l.id === t.listId) : undefined}
                         selected={t.id === selectedId}
                         onOpen={openTask}
@@ -681,6 +694,7 @@ function TaskRow({
   today,
   showList,
   inTodayView,
+  showCreated,
   list,
   selected,
   onOpen,
@@ -690,6 +704,7 @@ function TaskRow({
   today: string | null;
   showList: boolean; // 「今日」と「すべて」では、行にリスト名を出す(仕様書 第5章)
   inTodayView: boolean;
+  showCreated: boolean; // 作成日順のときは、行に作成日を出す(PC は右端、スマホは2段目の最後)
   list: ListDTO | undefined;
   selected: boolean;
   onOpen: (id: string) => void;
@@ -702,7 +717,9 @@ function TaskRow({
   const overdue = today !== null && isOverdue(task, today);
   // 「今日」ビューの「今日」の行には、期限の「今日」は出さない(見出しでわかるため)
   const showDue = task.dueDate !== null && today !== null && !(inTodayView && task.dueDate === today);
-  const hasMeta = showDue || showList || task.description;
+  // 作成日は端末の日付で出すので、端末の日付がわかってから(today が決まってから)出す
+  const created = showCreated && today !== null ? t.panel.created(localMonthDay(task.createdAt, lang)) : null;
+  const hasMeta = showDue || showList || task.description || created;
   return (
     <li
       className={`${styles.task} ${isDone ? styles.isDone : ""} ${selected ? styles.isSelected : ""}`}
@@ -750,10 +767,16 @@ function TaskRow({
                 {t.board.hasMemo}
               </span>
             )}
+            {created && <span className={styles.createdMeta}>{created}</span>}
           </span>
         )}
       </button>
       {isHigh && <FlagIcon className={styles.flag} label={t.board.highPriority} />}
+      {created && (
+        <span className={styles.createdSide} aria-hidden="true">
+          {created}
+        </span>
+      )}
     </li>
   );
 }
