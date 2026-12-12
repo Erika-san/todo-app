@@ -95,6 +95,9 @@
   margin: 2px 0 0;
   font-size: var(--fs-ui-s);
   color: var(--text-3);
+  /* 日本語を文節で折り返す(「す」だけが次の行に落ちないように) */
+  word-break: auto-phrase;
+  text-wrap: pretty;
 }
 
 .selectWrap {

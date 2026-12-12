@@ -31,7 +31,3 @@ export function pickListColor(usedColors: (string | null)[]): ListColor {
   const unused = LIST_COLOR_VALUES.find((c) => !usedColors.includes(c));
   return unused ?? LIST_COLOR_VALUES[usedColors.length % LIST_COLOR_VALUES.length];
 }
-
-export function colorLabel(color: string): string {
-  return LIST_COLORS.find((c) => c.value === color)?.label ?? "";
-}

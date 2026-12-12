@@ -1,6 +1,6 @@
 # Simple Todo (シンプルTodo)
 
-A simple to-do web app for one person. It works in PC and phone browsers.
+A simple to-do web app for one person. It works in PC and phone browsers, in English or Japanese.
 You can sort tasks into lists, set due dates and priorities, and see what to do today.
 
 ## Demo
@@ -15,7 +15,7 @@ To try it:
 
 ## Screenshots
 
-The screens are in Japanese.
+The app can be shown in English or Japanese. These screenshots show the Japanese screens.
 
 | Today view (PC) | Task details (PC) |
 | --- | --- |
@@ -41,6 +41,7 @@ The screens are in Japanese.
 | F-10 | Lists | Create, rename, recolor, and delete lists. When you delete a list, its tasks move to the Inbox. |
 | F-11 | Filter | Show all, open, or done tasks. |
 | F-12 | Today view | Shows open tasks that are due today or earlier, from all lists. |
+| F-19 | Language | Switch between English and Japanese in Settings, or at the top right of the log-in and sign-up screens. The app opens in English first and remembers your choice (in your account when logged in). |
 
 The "Inbox" holds tasks that are not in any list.
 "Today" uses the date on your device, not the server date.
@@ -119,11 +120,12 @@ flowchart LR
 
 | Path | What it holds |
 | --- | --- |
-| `src/app/(auth)/` | Login and sign-up screens, and their server actions |
-| `src/app/tasks/` | The main screen: sidebar, task list, and task details panel |
+| `src/app/[lang]/(auth)/` | Login and sign-up screens, and their server actions |
+| `src/app/[lang]/tasks/` | The main screen: sidebar, task list, task details panel, and settings |
+| `src/i18n/` | Language settings and the English / Japanese text for the screens |
 | `src/app/api/` | The API: `tasks` and `lists` |
 | `src/lib/` | Database access, input rules (Zod), login helpers, date helpers |
-| `src/proxy.ts` | Runs before each page. Refreshes login and redirects. |
+| `src/proxy.ts` | Runs before each page. Refreshes login, redirects, and picks the language. The URL never contains the language: `/tasks` is served from `src/app/[lang]/tasks` inside. |
 | `src/styles/tokens.css` | Design values (colors, fonts, corner sizes) as CSS variables |
 | `prisma/` | Database schema and migrations (including RLS and the trigger) |
 | `docs/` | The spec and README images |
@@ -149,7 +151,7 @@ These documents are in Japanese.
 ## 日本語の要約
 
 1人用の Web Todo アプリです。PC とスマホのブラウザで使えます。
-リスト分け、期限・優先度、「今日」ビュー、絞り込みができます。
+リスト分け、期限・優先度、「今日」ビュー、絞り込みができます。画面は英語と日本語を切り替えられます。
 Next.js 16・Supabase・Prisma 7 で作り、Vercel で公開しています。
 架空のメールアドレスで登録して試せます(データは予告なく消すことがあります)。
 仕様書などのドキュメントは日本語です。

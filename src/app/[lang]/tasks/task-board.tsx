@@ -2,7 +2,8 @@
 // タスク一覧の画面(S-03)と詳細パネル(S-04)。
 // 追加・編集・完了・削除は「先に画面を変えて、後から保存」(仕様書 第9章の楽観的更新)。失敗したら元に戻してエラーを出す。
 // どのビュー(今日 / インボックス / 各リスト)と絞り込みタブを開いているかは URL の ? 以降に持つ(src/lib/views.ts)。
-// タスクは全部を一度に読み込み、ビューの切り替えは画面の中で絞る(ページを読み直さないので速い)
+// タスクは全部を一度に読み込み、ビューの切り替えは画面の中で絞る(ページを読み直さないので速い)。
+// 設定(S-05)を開いているあいだは URL が /tasks/settings になる
 import {
   useCallback,
   useEffect,
@@ -17,7 +18,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { sortTasks, type TaskDTO } from "@/lib/task-types";
 import type { ListDTO } from "@/lib/list-types";
 import { createTaskSchema } from "@/lib/validation/task";
-import { dueLabel, isOverdue, todayLocal } from "@/lib/dates";
+import { dueLabel, headingDate, isOverdue, todayLocal } from "@/lib/dates";
+import type { Lang } from "@/i18n/config";
+import { useI18n } from "@/i18n/client";
+import { errorText, type ErrorKey } from "@/i18n/messages";
 import {
   parseStatus,
   parseView,
@@ -30,6 +34,7 @@ import {
 } from "@/lib/views";
 import { TaskPanel, type TaskPatch } from "./task-panel";
 import { Sidebar } from "./sidebar";
+import { Settings } from "./settings";
 import { AlertIcon, CalendarIcon, ChevronDownIcon, FlagIcon, MemoIcon, MenuIcon, PlusIcon } from "./icons";
 import styles from "./tasks.module.css";
 
@@ -37,10 +42,12 @@ type Props = {
   user: { name: string; email: string };
   initialTasks: TaskDTO[];
   initialLists: ListDTO[];
+  accountLang: Lang | null; // アカウントに保存した表示言語(null = まだ保存していない)
 };
 
-const SAVE_ERROR = "保存できませんでした。通信状況を確かめて、もう一度お試しください";
-const DELETE_ERROR = "削除できませんでした。通信状況を確かめて、もう一度お試しください";
+// エラーは辞書のキーか、API から届いた文(その人の言語)。表示するときに errorText で文にする
+const SAVE_ERROR: ErrorKey = "saveFailed";
+const DELETE_ERROR: ErrorKey = "deleteFailed";
 
 // 保存の通信。keepalive を付けると、押した直後に再読み込みしたり画面を閉じたりしても送信が途中で切れない
 function send(url: string, method: "POST" | "PATCH" | "DELETE", body?: unknown) {
@@ -52,7 +59,7 @@ function send(url: string, method: "POST" | "PATCH" | "DELETE", body?: unknown) 
   });
 }
 
-// API がエラー本文 { error } を返したときだけ、その文言を画面に出す
+// API がエラー本文 { error } を返したときだけ、その文言を画面に出す(API はその人の言語で返す)
 class ApiError extends Error {}
 
 async function readError(res: Response, fallback: string) {
@@ -85,28 +92,20 @@ function useToday(): string | null {
 
 // URL(/tasks/[id])から、詳細を開いているタスクの ID を読む
 const DETAIL_PATH = /^\/tasks\/([0-9a-f-]{36})$/i;
-
-const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-
-// 「今日」ビューの見出しの日付: 11月19日(木)
-function headingDate(ymd: string) {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return `${m}月${d}日(${WEEKDAYS[new Date(y, m - 1, d).getDay()]})`;
-}
+// 設定を開いているときの URL
+const SETTINGS_PATH = "/tasks/settings";
 
 const colorStyle = (color: string) => ({ "--c": color }) as CSSProperties;
 
-const TABS: [StatusFilter, string][] = [
-  ["all", "すべて"],
-  ["todo", "未完了"],
-  ["done", "完了"],
-];
+const TABS: StatusFilter[] = ["all", "todo", "done"];
 
-export function TaskBoard({ user, initialTasks, initialLists }: Props) {
+export function TaskBoard({ user, initialTasks, initialLists, accountLang }: Props) {
+  const { lang, t } = useI18n();
   const [tasks, setTasks] = useState<TaskDTO[]>(initialTasks);
   const [lists, setLists] = useState<ListDTO[]>(initialLists);
   const [title, setTitle] = useState("");
   const [titleError, setTitleError] = useState<string | null>(null);
+  useAccountLanguage(accountLang);
   const [listError, setListError] = useState<string | null>(null);
   const [panelError, setPanelError] = useState<{ taskId: string; message: string } | null>(null);
   const [savedTaskId, setSavedTaskId] = useState<string | null>(null);
@@ -123,12 +122,14 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
   const view: View = listMissing ? { kind: "today" } : requestedView;
   const status = parseStatus(searchParams);
   const currentList = view.kind === "list" ? lists.find((l) => l.id === view.listId) : undefined;
-  const viewName = view.kind === "today" ? "今日" : view.kind === "inbox" ? "インボックス" : (currentList?.name ?? "");
+  const viewName =
+    view.kind === "today" ? t.common.today : view.kind === "inbox" ? t.common.inbox : (currentList?.name ?? "");
 
   const selectedId = pathname.match(DETAIL_PATH)?.[1] ?? null;
   const selected = selectedId ? (tasks.find((t) => t.id === selectedId) ?? null) : null;
   // 一覧から開いたとき(履歴を1つ積んだとき)だけ、閉じるときに「戻る」を使う
   const openedFromList = useRef(false);
+  const settingsOpen = pathname === SETTINGS_PATH;
 
   // --- このビューに出すタスク・件数 ---
   const inView = tasksInView(tasks, view, today);
@@ -185,10 +186,30 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
     }
   }, []);
 
+  // --- 設定を開く・閉じる(詳細パネルと同じく、アプリの中から開いたときだけ「戻る」で閉じる) ---
+  function openSettings() {
+    setDrawerOpen(false);
+    if (settingsOpen) return;
+    const url = `${SETTINGS_PATH}${window.location.search}`;
+    if (selectedId) {
+      window.history.replaceState(null, "", url);
+    } else {
+      window.history.pushState(null, "", url);
+      openedFromList.current = true;
+    }
+  }
+
+  // スマホの「‹ メニュー」: 設定を閉じて、メニューを開き直す
+  function backToMenu() {
+    closePanel();
+    setDrawerOpen(true);
+  }
+
   // 「戻る」で閉じたとき(popstate)は、次に閉じるとき「戻る」を使わない
   useEffect(() => {
     const onPop = () => {
-      if (!DETAIL_PATH.test(window.location.pathname)) openedFromList.current = false;
+      const path = window.location.pathname;
+      if (!DETAIL_PATH.test(path) && path !== SETTINGS_PATH) openedFromList.current = false;
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -221,7 +242,7 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
     const dueDate = view.kind === "today" ? todayLocal() : null;
     const parsed = createTaskSchema.safeParse({ title, listId, dueDate });
     if (!parsed.success) {
-      setTitleError(parsed.error.issues[0]?.message ?? "タイトルを入力してください");
+      setTitleError(parsed.error.issues[0]?.message ?? "titleRequired");
       return;
     }
     setTitleError(null);
@@ -404,11 +425,16 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
     onCreateList: createList,
     onUpdateList: updateList,
     onDeleteList: deleteList,
+    onOpenSettings: openSettings,
   };
 
   const displayName = user.name || user.email;
   const placeholder =
-    view.kind === "today" ? "今日やることを追加" : view.kind === "inbox" ? "インボックスに追加" : `「${viewName}」に追加`;
+    view.kind === "today"
+      ? t.board.placeholderToday
+      : view.kind === "inbox"
+        ? t.board.placeholderInbox
+        : t.board.placeholderList(viewName);
 
   return (
     <div className={`${styles.app} ${selected ? styles.hasPanel : ""}`}>
@@ -428,7 +454,7 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
           <button
             type="button"
             className={styles.menuButton}
-            aria-label="メニューを開く"
+            aria-label={t.nav.openMenu}
             aria-haspopup="dialog"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
@@ -444,7 +470,7 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
           <header className={styles.pageHead}>
             <div className={styles.titleRow}>
               <h1>{viewName}</h1>
-              {view.kind === "today" && today && <span className={styles.date}>{headingDate(today)}</span>}
+              {view.kind === "today" && today && <span className={styles.date}>{headingDate(today, lang)}</span>}
             </div>
             {tabCounts.all > 0 && (
               <div className={styles.progress}>
@@ -454,12 +480,12 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
                   aria-valuemin={0}
                   aria-valuemax={tabCounts.all}
                   aria-valuenow={tabCounts.done}
-                  aria-label={view.kind === "today" ? "今日の進み具合" : "完了したタスクの割合"}
+                  aria-label={view.kind === "today" ? t.board.progressToday : t.board.progressAll}
                 >
                   <i style={{ width: `${(tabCounts.done / tabCounts.all) * 100}%` }} />
                 </div>
                 <span className={styles.progressLabel}>
-                  {tabCounts.all}件中 {tabCounts.done}件完了
+                  {t.board.progress(tabCounts.all, tabCounts.done)}
                 </span>
               </div>
             )}
@@ -469,7 +495,7 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
           <form className={styles.quick} onSubmit={addTask} noValidate>
             <PlusIcon className={styles.quickIcon} />
             <label className={styles.srOnly} htmlFor="quick-add">
-              新しいタスク
+              {t.board.newTask}
             </label>
             <input
               id="quick-add"
@@ -485,23 +511,23 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
               aria-invalid={titleError ? true : undefined}
               aria-describedby={titleError ? "quick-add-err" : undefined}
             />
-            <button className={styles.addButton} type="submit" aria-label="追加">
-              <span className={styles.addLabel}>追加</span>
+            <button className={styles.addButton} type="submit" aria-label={t.board.add}>
+              <span className={styles.addLabel}>{t.board.add}</span>
               <PlusIcon size={20} className={styles.addIcon} />
             </button>
           </form>
           {(titleError || listError) && (
             <p className={styles.formError} id="quick-add-err" role="alert">
               <AlertIcon />
-              {titleError ?? listError}
+              {errorText(t, (titleError ?? listError) as string)}
             </p>
           )}
 
           {/* 絞り込み(すべて / 未完了 / 完了)と件数 */}
-          <div className={styles.tabs} role="group" aria-label="絞り込み">
-            {TABS.map(([key, label]) => (
+          <div className={styles.tabs} role="group" aria-label={t.board.filter}>
+            {TABS.map((key) => (
               <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}>
-                {label}
+                {t.board.tabs[key]}
                 {!waitingForToday && <span className={styles.tabCount}>{tabCounts[key]}</span>}
               </button>
             ))}
@@ -510,7 +536,7 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
           {waitingForToday ? null : sections.length === 0 ? (
             <p className={styles.empty}>
               {/* 「完了」タブだけは、追加を促さずに「まだない」ことを伝える */}
-              {status === "done" ? "完了したタスクはまだありません" : "タスクはありません。入力欄から追加しましょう"}
+              {status === "done" ? t.board.emptyDone : t.board.empty}
             </p>
           ) : (
             sections.map((section) => {
@@ -529,13 +555,13 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
                         onClick={() => setDoneCollapsed((v) => !v)}
                       >
                         <ChevronDownIcon className={styles.toggleIcon} />
-                        {section.label}
+                        {t.board.sections[section.key]}
                         <span className={styles.n}>{section.tasks.length}</span>
                       </button>
                     </h2>
                   ) : (
                     <h2 className={`${styles.secH} ${section.danger ? styles.secDanger : ""}`} id={`sec-${section.key}`}>
-                      {section.label}
+                      {t.board.sections[section.key]}
                       <span className={styles.n}>{section.tasks.length}</span>
                     </h2>
                   )}
@@ -570,18 +596,21 @@ export function TaskBoard({ user, initialTasks, initialLists }: Props) {
           backLabel={viewName}
           today={today}
           saved={savedTaskId === selected.id}
-          error={panelError?.taskId === selected.id ? panelError.message : null}
+          error={panelError?.taskId === selected.id ? errorText(t, panelError.message) : null}
           onUpdate={(patch) => updateTask(selected.id, patch, "panel")}
           onDelete={() => deleteTask(selected)}
           onClose={closePanel}
         />
       )}
+
+      {settingsOpen && <Settings user={user} onClose={closePanel} onBackToMenu={backToMenu} />}
     </div>
   );
 }
 
 // スマホのメニュー(sp-menu.html)。<dialog> の showModal() で開くので、背景は操作できず、Esc でも閉じる
 function Drawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -606,7 +635,7 @@ function Drawer({ open, onClose, children }: { open: boolean; onClose: () => voi
     <dialog
       ref={ref}
       className={styles.drawer}
-      aria-label="メニュー"
+      aria-label={t.nav.menu}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -637,6 +666,7 @@ function TaskRow({
   onOpen: (id: string) => void;
   onToggle: (task: TaskDTO) => void;
 }) {
+  const { lang, t } = useI18n();
   const isDone = task.status === "done";
   const isSaving = task.id.startsWith("temp-");
   const isHigh = task.priority === "high";
@@ -652,7 +682,7 @@ function TaskRow({
       <button
         type="button"
         className={`${styles.check} ${isDone ? styles.checkDone : ""} ${isHigh && !isDone ? styles.checkHigh : ""}`}
-        aria-label={isDone ? `「${task.title}」を未完了に戻す` : `「${task.title}」を完了にする`}
+        aria-label={isDone ? t.board.markTodo(task.title) : t.board.markDone(task.title)}
         aria-pressed={isDone}
         disabled={isSaving}
         onClick={() => onToggle(task)}
@@ -675,26 +705,47 @@ function TaskRow({
             {showDue && task.dueDate && today && (
               <span className={overdue ? styles.overdue : undefined}>
                 <CalendarIcon />
-                {dueLabel(task.dueDate, today)}
-                {overdue && <span className={styles.srOnly}>(期限切れ)</span>}
+                {dueLabel(task.dueDate, today, lang)}
+                {overdue && <span className={styles.srOnly}>{t.board.overdueSr}</span>}
               </span>
             )}
             {showList && (
               <span>
                 {list && <i className={styles.swatch} style={colorStyle(list.color)} aria-hidden="true" />}
-                {list?.name ?? "インボックス"}
+                {list?.name ?? t.common.inbox}
               </span>
             )}
             {task.description && (
               <span>
                 <MemoIcon />
-                メモあり
+                {t.board.hasMemo}
               </span>
             )}
           </span>
         )}
       </button>
-      {isHigh && <FlagIcon className={styles.flag} label="優先度 高" />}
+      {isHigh && <FlagIcon className={styles.flag} label={t.board.highPriority} />}
     </li>
   );
+}
+
+// アカウントの言語に表示をそろえる(仕様書 第8章)。一覧を開いたときに1回だけ行う。
+// - 別の端末で言語を変えていて、この端末の cookie と違う → アカウントの言語に切り替える(cookie も書き直す)
+// - アカウントにまだ言語が無い(この機能より前からログインしたままの人)→ 今の言語をアカウントに保存する
+function useAccountLanguage(accountLang: Lang | null) {
+  const { lang, setLang } = useI18n();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    if (accountLang === null) {
+      void fetch("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: lang }),
+      }).catch(() => {}); // 失敗しても次のログインで保存されるので、画面には出さない
+    } else if (accountLang !== lang) {
+      setLang(accountLang);
+    }
+  }, [accountLang, lang, setLang]);
 }

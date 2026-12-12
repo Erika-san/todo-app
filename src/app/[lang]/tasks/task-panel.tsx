@@ -6,6 +6,8 @@ import type { TaskDTO, TaskPriority, TaskStatus } from "@/lib/task-types";
 import type { ListDTO } from "@/lib/list-types";
 import { DESCRIPTION_MAX, taskDescription, taskTitle } from "@/lib/validation/task";
 import { addDays, dueWithWeekday, isOverdue, localMonthDay } from "@/lib/dates";
+import { useI18n } from "@/i18n/client";
+import { errorText } from "@/i18n/messages";
 import { AlertIcon, BackIcon, CalendarIcon, CheckIcon, ChevronDownIcon, CloseIcon, FlagIcon, FolderIcon, MemoIcon, TrashIcon } from "./icons";
 import { ConfirmDialog } from "./confirm-dialog";
 import styles from "./task-panel.module.css";
@@ -26,19 +28,16 @@ type Props = {
   backLabel: string; // スマホの「‹ 今日」など、閉じると戻る先のビューの名前
   today: string | null;
   saved: boolean;
-  error: string | null;
+  error: string | null; // 表示する文(今の言語に直したもの)
   onUpdate: (patch: TaskPatch) => Promise<boolean>;
   onDelete: () => void;
   onClose: () => void;
 };
 
-const PRIORITIES: { value: TaskPriority; label: string }[] = [
-  { value: "high", label: "高" },
-  { value: "medium", label: "中" },
-  { value: "low", label: "低" },
-];
+const PRIORITIES: TaskPriority[] = ["high", "medium", "low"];
 
 export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdate, onDelete, onClose }: Props) {
+  const { lang, t } = useI18n();
   // 入力中の文字(保存するまでは画面の中だけ)。別のタスクを開くとパネルごと作り直される(key)
   const [titleDraft, setTitleDraft] = useState(task.title);
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -53,7 +52,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
   function saveTitle() {
     const parsed = taskTitle.safeParse(titleDraft);
     if (!parsed.success) {
-      setTitleError(parsed.error.issues[0]?.message ?? "タイトルを入力してください");
+      setTitleError(parsed.error.issues[0]?.message ?? "titleRequired");
       return;
     }
     setTitleError(null);
@@ -64,7 +63,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
   function saveMemo() {
     const parsed = taskDescription.safeParse(memoDraft);
     if (!parsed.success) {
-      setMemoError(parsed.error.issues[0]?.message ?? "1,000文字以内で入力してください");
+      setMemoError(parsed.error.issues[0]?.message ?? "memoMax");
       return;
     }
     setMemoError(null);
@@ -79,26 +78,26 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
   const status = saved ? (
     <span className={styles.saved} role="status">
       <CheckIcon size={14} />
-      保存しました
+      {t.panel.saved}
     </span>
   ) : (
     <span role="status" />
   );
 
   return (
-    <aside className={styles.panel} aria-label="タスク詳細">
+    <aside className={styles.panel} aria-label={t.panel.label}>
       {/* 上部: PC は入っているリストの名前と ×、スマホは「‹ 今日」などで閉じる */}
       <div className={styles.head}>
         <span className={styles.crumb}>
           {list ? <i className={styles.swatch} style={{ "--c": list.color } as CSSProperties} /> : null}
-          {list?.name ?? "インボックス"}
+          {list?.name ?? t.common.inbox}
         </span>
         <button type="button" className={styles.back} onClick={onClose}>
           <BackIcon />
           {backLabel}
         </button>
         <span className={styles.mobileStatus}>{status}</span>
-        <button type="button" className={styles.close} aria-label="閉じる" onClick={onClose}>
+        <button type="button" className={styles.close} aria-label={t.common.close} onClick={onClose}>
           <CloseIcon />
         </button>
       </div>
@@ -108,14 +107,14 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
           <button
             type="button"
             className={`${styles.check} ${isDone ? styles.checkDone : ""} ${task.priority === "high" && !isDone ? styles.checkHigh : ""}`}
-            aria-label={isDone ? "未完了に戻す" : "完了にする"}
+            aria-label={isDone ? t.panel.markTodo : t.panel.markDone}
             aria-pressed={isDone}
             onClick={() => void onUpdate({ status: isDone ? "todo" : "done" })}
           >
             <CheckIcon size={13} strokeWidth={3} />
           </button>
           <div className={styles.titleField}>
-            <label className={styles.srOnly} htmlFor="detail-title">タイトル</label>
+            <label className={styles.srOnly} htmlFor="detail-title">{t.panel.title}</label>
             <input
               id="detail-title"
               className={`${styles.titleInput} ${isDone ? styles.titleDone : ""}`}
@@ -136,7 +135,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
             {titleError && (
               <p className={styles.fieldError} id="detail-title-err" role="alert">
                 <AlertIcon />
-                {titleError}
+                {errorText(t, titleError)}
               </p>
             )}
           </div>
@@ -146,11 +145,11 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
           {/* 期限 */}
           <dt>
             <CalendarIcon size={18} className={styles.propIcon} />
-            期限
+            {t.panel.due}
           </dt>
           <dd>
             <div className={styles.dueRow}>
-              <label className={styles.srOnly} htmlFor="detail-due">期限の日付</label>
+              <label className={styles.srOnly} htmlFor="detail-due">{t.panel.dueDate}</label>
               <input
                 id="detail-due"
                 type="date"
@@ -158,22 +157,22 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
                 value={task.dueDate ?? ""}
                 onChange={(e) => setDue(e.target.value || null)}
               />
-              <div className={styles.seg} role="group" aria-label="期限をすぐ選ぶ">
+              <div className={styles.seg} role="group" aria-label={t.panel.dueQuick}>
                 <button type="button" disabled={!today} aria-pressed={today !== null && task.dueDate === today} onClick={() => today && setDue(today)}>
-                  今日
+                  {t.common.today}
                 </button>
                 <button type="button" disabled={!today} aria-pressed={today !== null && task.dueDate === addDays(today, 1)} onClick={() => today && setDue(addDays(today, 1))}>
-                  明日
+                  {t.panel.tomorrow}
                 </button>
                 <button type="button" aria-pressed={task.dueDate === null} onClick={() => setDue(null)}>
-                  なし
+                  {t.panel.none}
                 </button>
               </div>
             </div>
             {task.dueDate && (
               <p className={`${styles.dueText} ${overdue ? styles.dueTextOverdue : ""}`}>
-                {dueWithWeekday(task.dueDate)}
-                {overdue && "・期限切れ"}
+                {dueWithWeekday(task.dueDate, lang)}
+                {overdue && t.panel.overdue}
               </p>
             )}
           </dd>
@@ -181,19 +180,19 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
           {/* 優先度 */}
           <dt>
             <FlagIcon size={18} className={styles.propIcon} />
-            優先度
+            {t.panel.priority}
           </dt>
           <dd>
-            <div className={`${styles.seg} ${styles.prio}`} role="group" aria-label="優先度">
+            <div className={`${styles.seg} ${styles.prio}`} role="group" aria-label={t.panel.priority}>
               {PRIORITIES.map((p) => (
                 <button
-                  key={p.value}
+                  key={p}
                   type="button"
-                  className={p.value === "high" ? styles.high : undefined}
-                  aria-pressed={task.priority === p.value}
-                  onClick={() => task.priority !== p.value && void onUpdate({ priority: p.value })}
+                  className={p === "high" ? styles.high : undefined}
+                  aria-pressed={task.priority === p}
+                  onClick={() => task.priority !== p && void onUpdate({ priority: p })}
                 >
-                  {p.label}
+                  {t.panel.priorities[p]}
                 </button>
               ))}
             </div>
@@ -202,7 +201,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
           {/* リスト(インボックスか、どれか1つのリスト) */}
           <dt>
             <FolderIcon size={18} className={styles.propIcon} />
-            <label htmlFor="detail-list">リスト</label>
+            <label htmlFor="detail-list">{t.panel.list}</label>
           </dt>
           <dd>
             <div className={styles.selectWrap}>
@@ -215,7 +214,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
                 value={task.listId ?? ""}
                 onChange={(e) => void onUpdate({ listId: e.target.value || null })}
               >
-                <option value="">インボックス</option>
+                <option value="">{t.common.inbox}</option>
                 {lists.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
@@ -230,7 +229,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
         {/* メモ */}
         <label className={styles.memoLabel} htmlFor="detail-memo">
           <MemoIcon size={16} className={styles.propIcon} />
-          メモ
+          {t.panel.memo}
         </label>
         <textarea
           id="detail-memo"
@@ -249,7 +248,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
           {memoError ? (
             <p className={styles.fieldError} role="alert">
               <AlertIcon />
-              {memoError}
+              {errorText(t, memoError)}
             </p>
           ) : (
             <span />
@@ -273,18 +272,18 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
       <div className={styles.foot}>
         <span className={styles.footInfo}>
           <span className={styles.pcStatus}>{status}</span>
-          {today !== null && <span>{localMonthDay(task.createdAt)} 作成</span>}
+          {today !== null && <span>{t.panel.created(localMonthDay(task.createdAt, lang))}</span>}
         </span>
         <button type="button" className={styles.delete} onClick={() => setConfirming(true)}>
           <TrashIcon />
-          削除
+          {t.common.delete}
         </button>
       </div>
 
       {confirming && (
         <ConfirmDialog
-          title="タスクを削除"
-          message={`『${task.title}』を削除します。元に戻せません。`}
+          title={t.panel.deleteTitle}
+          message={t.panel.deleteMessage(task.title)}
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);

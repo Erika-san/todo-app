@@ -6,7 +6,10 @@
 - Next.js 16(App Router, TypeScript)+ React 19。Middleware は Next.js 16 で `src/proxy.ts`(Proxy)になった
 - Prisma 7 + Supabase(PostgreSQL)。接続は `@prisma/adapter-pg`、設定は `prisma.config.ts`(開発用の DB)と `prisma.prod.config.ts`(本番の DB)
 - 認証: Supabase Auth(メール+パスワード)、`@supabase/ssr` を使う。サーバーでのログイン確認は `getClaims()`
-- 入力チェック: Zod 4(画面とAPIで同じスキーマを使い回す)
+- 入力チェック: Zod 4(画面とAPIで同じスキーマを使い回す)。エラーは辞書のキーで返し、表示するときにその言語の文に直す
+- 表示言語: 英語 / 日本語(はじめは英語)。文言は自前の辞書 `src/i18n/messages.ts`(日本語版が正本。英語版に足りない項目があると `next build` の型チェックで落ちる)
+  - 画面のファイルは `src/app/[lang]/` の下にある。URL に言語は出さず、`src/proxy.ts` が cookie(`lang`)を見て、内部でだけ `/tasks` → `/en/tasks` のように振り分ける(rewrite)。`src/app/api/` は言語で分けない
+  - 言語はログイン中はアカウント(`users.language`)、ログイン前は cookie に覚える。切り替えはページを読み直さずに行う(`src/i18n/client.tsx`)
 - 公開: Vercel(GitHub に push で自動デプロイ)。サーバーの処理は Vercel のソウル(icn1、`vercel.json`)、DB は Supabase のソウル(ap-northeast-2)
 - 本番: https://todo-app-rho-steel-65.vercel.app
 
@@ -75,6 +78,7 @@
   - **本番の DB で試したときだけ**、後片付けをする。その形に当てはまるユーザーだけを消し、消す前に、何を何件消すかを確かめて報告する。
   - 本物のアカウント(私のアカウントと、私の知り合いのアカウント)と、そのデータには触らない。見覚えのないアカウントがあっても消さず、報告だけする。
 - **秘密の値**: `.env.local` と `.env.prod.local` に書き、Git に入れない(`.gitignore` の `.env*`)。service_role キーは画面側のコードで絶対に使わない。秘密の値をチャットや報告に書かない。
+- **画面の文言**: 画面に出す文字は、コードに直接書かず `src/i18n/messages.ts` に、日本語と英語の両方で書く。日付は `src/lib/dates.ts` の関数で言語に合わせる。
 - 仕様書にない機能を勝手に足さない。必要だと思ったら提案して確認をとる。
 - コマンドを実行する前に、何をするコマンドか一言説明する。ソフトのインストールや設定の変更は、先に確認をとる。
 - バックアップやスクショは一時フォルダではなく、プロジェクト内(`screenshots/` など)に保存する。
