@@ -14,10 +14,10 @@ export async function POST(request: Request) {
   const auth = await requireApiUser();
   if ("response" in auth) return auth.response;
 
-  const input = await parseJson(request, createListSchema);
+  const input = await parseJson(request, createListSchema, auth.lang);
   if ("response" in input) return input.response;
 
   const result = await createList(auth.user.id, input.data);
-  if ("error" in result) return errorResponse(400, DUPLICATE_LIST_NAME);
+  if ("error" in result) return errorResponse(auth.lang, 400, DUPLICATE_LIST_NAME);
   return Response.json(result.list, { status: 201 });
 }

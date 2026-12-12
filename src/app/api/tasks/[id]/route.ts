@@ -9,10 +9,10 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/tasks/[id]"
   if ("response" in auth) return auth.response;
 
   const { id } = await ctx.params;
-  if (!isUuid(id)) return notFound();
+  if (!isUuid(id)) return notFound(auth.lang);
 
   const task = await getTask(auth.user.id, id);
-  return task ? Response.json(task) : notFound();
+  return task ? Response.json(task) : notFound(auth.lang);
 }
 
 // 送った項目(title / description / dueDate / priority / status / listId)だけを変える。
@@ -22,14 +22,14 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/tasks/[id]
   if ("response" in auth) return auth.response;
 
   const { id } = await ctx.params;
-  if (!isUuid(id)) return notFound();
+  if (!isUuid(id)) return notFound(auth.lang);
 
-  const input = await parseJson(request, updateTaskSchema);
+  const input = await parseJson(request, updateTaskSchema, auth.lang);
   if ("response" in input) return input.response;
 
   const task = await updateTask(auth.user.id, id, input.data);
-  if (task && "error" in task) return listNotFound();
-  return task ? Response.json(task) : notFound();
+  if (task && "error" in task) return listNotFound(auth.lang);
+  return task ? Response.json(task) : notFound(auth.lang);
 }
 
 // 削除できたら 204(本文なし)
@@ -38,8 +38,8 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/tasks/[i
   if ("response" in auth) return auth.response;
 
   const { id } = await ctx.params;
-  if (!isUuid(id)) return notFound();
+  if (!isUuid(id)) return notFound(auth.lang);
 
   const deleted = await deleteTask(auth.user.id, id);
-  return deleted ? new Response(null, { status: 204 }) : notFound();
+  return deleted ? new Response(null, { status: 204 }) : notFound(auth.lang);
 }

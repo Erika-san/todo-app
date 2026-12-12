@@ -9,16 +9,17 @@ export type ListDTO = {
 };
 
 // リストに付ける色(8色)。作ったときは、まだ使っていない色を上から順に自動で付ける。
-// 先頭の2色はお手本(tokens.css の --list-work / --list-shop)と同じ
+// 先頭の2色はお手本(tokens.css の --list-work / --list-shop)と同じ。
+// name は辞書(src/i18n/messages.ts の colors)の項目名で、色のボタンの読み上げに使う
 export const LIST_COLORS = [
-  { value: "#3B5BDB", label: "青" },
-  { value: "#2B8A3E", label: "緑" },
-  { value: "#E8590C", label: "オレンジ" },
-  { value: "#7048E8", label: "紫" },
-  { value: "#E03131", label: "赤" },
-  { value: "#1098AD", label: "水色" },
-  { value: "#D6336C", label: "ピンク" },
-  { value: "#8C6D46", label: "茶色" },
+  { value: "#3B5BDB", name: "blue" },
+  { value: "#2B8A3E", name: "green" },
+  { value: "#E8590C", name: "orange" },
+  { value: "#7048E8", name: "purple" },
+  { value: "#E03131", name: "red" },
+  { value: "#1098AD", name: "cyan" },
+  { value: "#D6336C", name: "pink" },
+  { value: "#8C6D46", name: "brown" },
 ] as const;
 
 export type ListColor = (typeof LIST_COLORS)[number]["value"];
@@ -29,8 +30,4 @@ export const LIST_COLOR_VALUES = LIST_COLORS.map((c) => c.value) as [ListColor, 
 export function pickListColor(usedColors: (string | null)[]): ListColor {
   const unused = LIST_COLOR_VALUES.find((c) => !usedColors.includes(c));
   return unused ?? LIST_COLOR_VALUES[usedColors.length % LIST_COLOR_VALUES.length];
-}
-
-export function colorLabel(color: string): string {
-  return LIST_COLORS.find((c) => c.value === color)?.label ?? "";
 }

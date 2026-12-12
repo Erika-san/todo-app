@@ -1,36 +1,41 @@
 // API(Route Handler)の共通処理: ログイン確認とエラーの返し方(仕様書 第7章)
+// エラーの本文は { "error": "メッセージ" }。メッセージは、ログイン中の人の言語(アカウントの値、無ければ cookie)で返す
 import { z } from "zod";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth";
+import { cookieLang } from "@/i18n/server";
+import { errorText, getMessages, type ErrorKey } from "@/i18n/messages";
+import type { Lang } from "@/i18n/config";
 
-// 本文は { "error": "メッセージ" } にそろえる
-export function errorResponse(status: 400 | 401 | 404 | 500, message: string) {
-  return Response.json({ error: message }, { status });
+// key は辞書のキー。Zod のメッセージ(これもキー)をそのまま渡してもよい
+export function errorResponse(lang: Lang, status: 400 | 401 | 404 | 500, key: ErrorKey | string) {
+  return Response.json({ error: errorText(getMessages(lang), key) }, { status });
 }
 
-export const notFound = () => errorResponse(404, "タスクが見つかりません");
-export const listNotFound = () => errorResponse(404, "リストが見つかりません");
+export const notFound = (lang: Lang) => errorResponse(lang, 404, "taskNotFound");
+export const listNotFound = (lang: Lang) => errorResponse(lang, 404, "listNotFound");
 
-// ログイン中のユーザーを返す。未ログインなら 401 のレスポンスを返す
-export async function requireApiUser(): Promise<{ user: CurrentUser } | { response: Response }> {
+// ログイン中のユーザーと、エラーを返すときの言語を返す。未ログインなら 401 のレスポンスを返す
+export async function requireApiUser(): Promise<{ user: CurrentUser; lang: Lang } | { response: Response }> {
   const user = await getCurrentUser();
-  if (!user) return { response: errorResponse(401, "ログインしてください") };
-  return { user };
+  if (!user) return { response: errorResponse(await cookieLang(), 401, "loginRequired") };
+  return { user, lang: user.language ?? (await cookieLang()) };
 }
 
 // リクエスト本文(JSON)を読んで Zod でチェックする。だめなら 400 のレスポンスを返す
 export async function parseJson<T>(
   request: Request,
   schema: z.ZodType<T>,
+  lang: Lang,
 ): Promise<{ data: T } | { response: Response }> {
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return { response: errorResponse(400, "リクエストの形式が正しくありません") };
+    return { response: errorResponse(lang, 400, "badBody") };
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    return { response: errorResponse(400, parsed.error.issues[0]?.message ?? "入力が正しくありません") };
+    return { response: errorResponse(lang, 400, parsed.error.issues[0]?.message ?? "invalidInput") };
   }
   return { data: parsed.data };
 }

@@ -33,6 +33,9 @@ model User {
   id        String   @id @db.Uuid
   email     String   @unique
   name      String   @db.VarChar(50)
+  // 表示言語("en" / "ja")。NULL = まだ選んでいない(次のログインで cookie の値を入れる)。
+  // 入れられる値は migration.sql の CHECK 制約で "en" / "ja" に限っている
+  language  String?  @db.VarChar(2)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

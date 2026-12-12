@@ -218,3 +218,10 @@
   --anim-scrim:scrim-in 300ms ease both;
   --anim-cursor:none;
 }
+
+/* ---------- デザイン v2 で足した色(お手本の tokens.css には無いもの) ---------- */
+:root,
+[data-theme="blue"]{
+  /* 検索で一致した文字の背景(Search.html の <mark>) */
+  --mark-bg:#FFF3BF;
+}

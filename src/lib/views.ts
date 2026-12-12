@@ -1,20 +1,32 @@
-// タスク一覧のビュー(今日 / インボックス / 各リスト)と絞り込み(すべて / 未完了 / 完了)。ブラウザで使う。
+// タスク一覧のビュー(今日 / すべて / 各リスト / その他)と絞り込み(すべて / 未完了 / 完了)。ブラウザで使う。
 // どのビューを開いているかは URL に持たせる(再読み込みや「戻る」でも同じビューに戻れるように)
 //   /tasks?view=today(/tasks だけのときも「今日」) … 今日
-//   /tasks?view=inbox … インボックス
+//   /tasks?view=all … すべて(全リストと「その他」のタスク)
+//   /tasks?view=other … その他(どのリストにも入っていないタスク = list_id が空)。
+//     古い ?view=inbox(ステップ8までの「インボックス」)も「その他」として読む
 //   /tasks?list=<リストの ID> … そのリスト
 //   上のどれにも &status=todo / &status=done を付けると「未完了」「完了」タブ(付けなければ「すべて」)
-import type { TaskDTO } from "@/lib/task-types";
+//   検索中は &q=<言葉> を足す(仕様書 F-13)。?view= の部分は「検索をやめたときに戻る先」として残す。
+//     q が空(&q=)のときは、検索の画面を開いて、まだ何も入れていない状態(スマホで虫眼鏡を押した直後)
+import { sortTasks, type SortKey, type TaskDTO } from "@/lib/task-types";
 import { isOverdue } from "@/lib/dates";
+import { SEARCH_MAX } from "@/lib/search";
 
-export type View = { kind: "today" } | { kind: "inbox" } | { kind: "list"; listId: string };
+export type View = { kind: "today" } | { kind: "all" } | { kind: "other" } | { kind: "list"; listId: string };
 export type StatusFilter = "all" | "todo" | "done";
 
 export function parseView(params: URLSearchParams): View {
   const listId = params.get("list");
   if (listId) return { kind: "list", listId };
-  if (params.get("view") === "inbox") return { kind: "inbox" };
+  const view = params.get("view");
+  if (view === "all") return { kind: "all" };
+  if (view === "other" || view === "inbox") return { kind: "other" };
   return { kind: "today" };
+}
+
+// 古い URL(?view=inbox)かどうか。画面が URL を ?view=other に直すために使う
+export function isLegacyInboxUrl(params: URLSearchParams): boolean {
+  return !params.get("list") && params.get("view") === "inbox";
 }
 
 export function parseStatus(params: URLSearchParams): StatusFilter {
@@ -22,12 +34,19 @@ export function parseStatus(params: URLSearchParams): StatusFilter {
   return status === "todo" || status === "done" ? status : "all";
 }
 
-// ビューと絞り込みから URL の ? 以降を作る
-export function viewSearch(view: View, status: StatusFilter = "all"): string {
+// 検索の言葉。検索していなければ null
+export function parseQuery(params: URLSearchParams): string | null {
+  const q = params.get("q");
+  return q === null ? null : q.slice(0, SEARCH_MAX);
+}
+
+// ビューと絞り込み(と検索の言葉)から URL の ? 以降を作る
+export function viewSearch(view: View, status: StatusFilter = "all", q: string | null = null): string {
   const params = new URLSearchParams();
   if (view.kind === "list") params.set("list", view.listId);
   else params.set("view", view.kind);
   if (status !== "all") params.set("status", status);
+  if (q !== null) params.set("q", q);
   return `?${params.toString()}`;
 }
 
@@ -57,7 +76,9 @@ export function tasksInView(tasks: TaskDTO[], view: View, today: string | null):
     case "today":
       if (today === null) return [];
       return tasks.filter((t) => isTodayTodo(t, today) || isDoneToday(t, today));
-    case "inbox":
+    case "all":
+      return tasks;
+    case "other":
       return tasks.filter((t) => t.listId === null);
     case "list":
       return tasks.filter((t) => t.listId === view.listId);
@@ -71,24 +92,35 @@ export function sidebarCounts(tasks: TaskDTO[], today: string | null) {
   for (const t of todo) if (t.listId) byList.set(t.listId, (byList.get(t.listId) ?? 0) + 1);
   return {
     today: today === null ? null : todo.filter((t) => isTodayTodo(t, today)).length,
-    inbox: todo.filter((t) => t.listId === null).length,
+    all: todo.length,
+    other: todo.filter((t) => t.listId === null).length,
     byList,
   };
 }
 
-// 一覧の区切り。「今日」ビューは 期限切れ / 今日 / 完了、それ以外は 未完了 / 完了
-export type Section = { key: string; label: string; tasks: TaskDTO[]; danger?: boolean; done?: boolean };
+// 一覧の区切り。「今日」ビューは 期限切れ / 今日 / 完了、それ以外は 未完了 / 完了。
+// 見出しの文言は、画面が key から辞書(board.sections)で引く
+export type SectionKey = "overdue" | "today" | "todo" | "done";
+export type Section = { key: SectionKey; tasks: TaskDTO[]; danger?: boolean; done?: boolean };
 
-export function sectionsFor(tasks: TaskDTO[], view: View, status: StatusFilter, today: string | null): Section[] {
-  const todo = status === "done" ? [] : tasks.filter((t) => t.status === "todo");
-  const done = status === "todo" ? [] : tasks.filter((t) => t.status === "done");
+// 区切りは並び順を変えても同じ(「今日」ビューの「期限切れ / 今日」も残す)。並び替えは各区切りの中だけにかける
+export function sectionsFor(
+  tasks: TaskDTO[],
+  view: View,
+  status: StatusFilter,
+  today: string | null,
+  sort: SortKey = "due",
+): Section[] {
+  const sorted = sortTasks(tasks, sort);
+  const todo = status === "done" ? [] : sorted.filter((t) => t.status === "todo");
+  const done = status === "todo" ? [] : sorted.filter((t) => t.status === "done");
   const sections: Section[] =
     view.kind === "today" && today !== null
       ? [
-          { key: "overdue", label: "期限切れ", tasks: todo.filter((t) => isOverdue(t, today)), danger: true },
-          { key: "today", label: "今日", tasks: todo.filter((t) => t.dueDate === today) },
+          { key: "overdue", tasks: todo.filter((t) => isOverdue(t, today)), danger: true },
+          { key: "today", tasks: todo.filter((t) => t.dueDate === today) },
         ]
-      : [{ key: "todo", label: "未完了", tasks: todo }];
-  sections.push({ key: "done", label: "完了", tasks: done, done: true });
+      : [{ key: "todo", tasks: todo }];
+  sections.push({ key: "done", tasks: done, done: true });
   return sections.filter((s) => s.tasks.length > 0);
 }
