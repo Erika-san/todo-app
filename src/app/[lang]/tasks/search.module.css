@@ -120,6 +120,20 @@
   overflow-wrap: anywhere;
 }
 
+/* 件数と、その右の「選択」ボタン */
+.countRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  margin-top: 4px;
+}
+
+.countRow .count {
+  margin: 0;
+}
+
 .count {
   margin: 6px 0 0;
   font-family: var(--font-ui);

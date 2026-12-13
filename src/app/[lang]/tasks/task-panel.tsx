@@ -1,15 +1,16 @@
 "use client";
 // S-04 詳細パネル。PC は右側、スマホ(768px 未満)は全画面。
-// タイトルとメモは入力欄から離れたら自動保存、期限・優先度・完了は押したらすぐ保存する(仕様書 第5章)
+// タイトルは入力欄から離れたら(と Enter で)、メモは書くのを止めて1秒たったときと離れたときに自動保存。期限・優先度・完了は押したらすぐ保存する(仕様書 第5章)
 import { useState, type CSSProperties } from "react";
 import type { TaskDTO, TaskPriority, TaskStatus } from "@/lib/task-types";
 import type { ListDTO } from "@/lib/list-types";
-import { DESCRIPTION_MAX, taskDescription, taskTitle } from "@/lib/validation/task";
+import { taskTitle } from "@/lib/validation/task";
 import { addDays, dueWithWeekday, isOverdue, localMonthDay } from "@/lib/dates";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/messages";
-import { AlertIcon, BackIcon, CalendarIcon, CheckIcon, ChevronDownIcon, CloseIcon, FlagIcon, FolderIcon, MemoIcon, TrashIcon } from "./icons";
+import { AlertIcon, BackIcon, CalendarIcon, CheckIcon, ChevronDownIcon, CloseIcon, FlagIcon, FolderIcon, TrashIcon } from "./icons";
 import { ConfirmDialog } from "./confirm-dialog";
+import { Memo } from "./memo";
 import styles from "./task-panel.module.css";
 
 // 詳細パネルから変えられる項目
@@ -41,8 +42,6 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
   // 入力中の文字(保存するまでは画面の中だけ)。別のタスクを開くとパネルごと作り直される(key)
   const [titleDraft, setTitleDraft] = useState(task.title);
   const [titleError, setTitleError] = useState<string | null>(null);
-  const [memoDraft, setMemoDraft] = useState(task.description ?? "");
-  const [memoError, setMemoError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   const isDone = task.status === "done";
@@ -60,21 +59,10 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
     if (parsed.data !== task.title) void onUpdate({ title: parsed.data });
   }
 
-  function saveMemo() {
-    const parsed = taskDescription.safeParse(memoDraft);
-    if (!parsed.success) {
-      setMemoError(parsed.error.issues[0]?.message ?? "memoMax");
-      return;
-    }
-    setMemoError(null);
-    if (parsed.data !== task.description) void onUpdate({ description: parsed.data });
-  }
-
   function setDue(value: string | null) {
     if (value !== task.dueDate) void onUpdate({ dueDate: value });
   }
 
-  const memoLength = memoDraft.length;
   const status = saved ? (
     <span className={styles.saved} role="status">
       <CheckIcon size={14} />
@@ -228,39 +216,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
         </dl>
 
         {/* メモ */}
-        <label className={styles.memoLabel} htmlFor="detail-memo">
-          <MemoIcon size={16} className={styles.propIcon} />
-          {t.panel.memo}
-        </label>
-        <textarea
-          id="detail-memo"
-          className={styles.memo}
-          rows={6}
-          value={memoDraft}
-          onChange={(e) => {
-            setMemoDraft(e.target.value);
-            setMemoError(null);
-          }}
-          onBlur={saveMemo}
-          aria-invalid={memoError ? true : undefined}
-          aria-describedby="detail-memo-count"
-        />
-        <div className={styles.memoFoot}>
-          {memoError ? (
-            <p className={styles.fieldError} role="alert">
-              <AlertIcon />
-              {errorText(t, memoError)}
-            </p>
-          ) : (
-            <span />
-          )}
-          <span
-            id="detail-memo-count"
-            className={`${styles.counter} ${memoLength > DESCRIPTION_MAX ? styles.counterOver : ""}`}
-          >
-            {memoLength} / {DESCRIPTION_MAX}
-          </span>
-        </div>
+        <Memo description={task.description} onSave={(description) => onUpdate({ description })} />
 
         {error && (
           <p className={styles.saveError} role="alert">

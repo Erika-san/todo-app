@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>まとめて操作(スマホ)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3B5BDB}a:hover{color:#2F4AC0}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input{font:inherit;color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; color: #17181C; font-family: Inter, 'Noto Sans JP', sans-serif; font-size: 14px; line-height: 1.5; box-sizing: border-box">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 8px; border-bottom: 1px solid #EDEEF1">
+    <button type="button" style="height: 44px; padding: 0 10px; border-radius: 10px; color: #4A4E57">キャンセル</button>
+    <span style="font-weight: 700; font-size: 16px">3件を選択</span>
+    <button type="button" style="height: 44px; padding: 0 10px; border-radius: 10px; color: #3B5BDB; font-weight: 500">すべて選択</button>
+  </header>
+  <div style="padding: 12px 20px 0">
+    <div style="font-size: 13px; color: #6B6F7A; font-weight: 500">すべて</div>
+    <p style="margin: 2px 0 0; font-size: 12px; color: #6B6F7A">行を押すと選ぶ / 外す</p>
+  </div>
+  <div style="padding: 4px 12px 140px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 8px; background: #EEF2FF; border-radius: 10px; border-bottom: 1px solid #EDEEF1">
+      <span role="checkbox" aria-checked="true" aria-label="選択" style="width: 24px; height: 24px; border-radius: 7px; background: #3B5BDB; flex-shrink: 0; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px">請求書を送る</div>
+        <div style="display: flex; gap: 12px; margin-top: 2px; font-size: 12px; color: #6B6F7A"><span style="color: #C92A2A; font-weight: 600">昨日</span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3B5BDB"></span>仕事</span></div>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-bottom: 1px solid #EDEEF1">
+      <span role="checkbox" aria-checked="false" aria-label="選択" style="width: 24px; height: 24px; border-radius: 7px; border: 2px solid #ADB1BA; flex-shrink: 0; box-sizing: border-box"></span>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px">定例ミーティングの議事録をまとめる</div>
+        <div style="display: flex; gap: 12px; margin-top: 2px; font-size: 12px; color: #6B6F7A"><span style="color: #3B5BDB; font-weight: 600">今日</span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3B5BDB"></span>仕事</span></div>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 8px; background: #EEF2FF; border-radius: 10px; border-bottom: 1px solid #EDEEF1">
+      <span role="checkbox" aria-checked="true" aria-label="選択" style="width: 24px; height: 24px; border-radius: 7px; background: #3B5BDB; flex-shrink: 0; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px">牛乳と卵を買う</div>
+        <div style="display: flex; gap: 12px; margin-top: 2px; font-size: 12px; color: #6B6F7A"><span style="color: #3B5BDB; font-weight: 600">今日</span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #2B8A3E"></span>買い物</span></div>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 8px; background: #EEF2FF; border-radius: 10px; border-bottom: 1px solid #EDEEF1">
+      <span role="checkbox" aria-checked="true" aria-label="選択" style="width: 24px; height: 24px; border-radius: 7px; background: #3B5BDB; flex-shrink: 0; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px">読みたい本をメモする</div>
+        <div style="display: flex; gap: 12px; margin-top: 2px; font-size: 12px; color: #6B6F7A"><span>その他</span></div>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-bottom: 1px solid #EDEEF1">
+      <span role="checkbox" aria-checked="false" aria-label="選択" style="width: 24px; height: 24px; border-radius: 7px; border: 2px solid #ADB1BA; flex-shrink: 0; box-sizing: border-box"></span>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px">来週の出張資料を準備する</div>
+        <div style="display: flex; gap: 12px; margin-top: 2px; font-size: 12px; color: #6B6F7A"><span>11/24</span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3B5BDB"></span>仕事</span></div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 下部の操作バー(追加バーの代わり) -->
+  <div role="toolbar" aria-label="選択したタスクの操作" style="position: absolute; left: 12px; right: 12px; bottom: 24px; display: flex; gap: 8px; padding: 8px; background: #FFFFFF; border: 1px solid #D9DBE1; border-radius: 16px; box-shadow: 0 8px 24px rgba(23,24,28,0.12)">
+    <button type="button" style="flex: 1; height: 48px; border-radius: 12px; background: #EEF2FF; color: #2F4AC0; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>リストに移動
+    </button>
+    <button type="button" style="flex: 1; height: 48px; border-radius: 12px; background: #FFF5F5; color: #C92A2A; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>削除
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

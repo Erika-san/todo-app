@@ -138,6 +138,31 @@ const ja = {
     exitPc: "× を押すか Esc キーで、元の画面に戻ります",
     exitSp: "‹ で検索をやめて、元の画面に戻ります",
   },
+  // まとめて操作(仕様書 F-21)。デザイン v2 の Bulk.html・BulkDelete.html・MobileBulk.html・MobileBulkMove.html
+  bulk: {
+    select: "選択", // 一覧の「選択」ボタン
+    toolbar: "選択したタスクの操作",
+    // PC の操作バーの左。0件のときは選ぶように促す
+    countPc: (n: number) => (n === 0 ? "タスクを選んでください" : `${n}件を選択中`),
+    // スマホの上部の真ん中
+    countSp: (n: number) => (n === 0 ? "タスクを選択" : `${n}件を選択`),
+    selectAll: "すべて選択",
+    deselectAll: "選択を解除",
+    move: "リストに移動",
+    moveMenu: "移動先のリスト",
+    moveHeading: (n: number) => `${n}件の移動先`, // PC のメニューの上の小さな文字
+    moveSheetTitle: (n: number) => `${n}件をどのリストに移動しますか?`, // スマホのシートの見出し
+    hintPc: "行を押すと選ぶ / 外す。選択中は詳細を開きません",
+    hintSp: "行を押すと選ぶ / 外す",
+    deleteTitle: (n: number) => `${n}件のタスクを削除しますか?`,
+    // 3件まではタイトルを出す(長いタイトルは途中で切る)。4件以上は件数だけ
+    deleteFew: (titles: string[]) => `${titles.map((x) => `「${x}」`).join("")}を削除します。元に戻せません。`,
+    deleteMany: (n: number) => `選んだ ${n}件のタスクを削除します。元に戻せません。`,
+    deleteConfirm: (n: number) => `${n}件を削除`,
+    // 終わったあとのお知らせ
+    moved: (n: number, name: string) => `${n}件を「${name}」に移動しました`,
+    deleted: (n: number) => `${n}件を削除しました`,
+  },
   panel: {
     label: "タスク詳細",
     markDone: "完了にする",
@@ -153,6 +178,10 @@ const ja = {
     priorities: { high: "高", medium: "中", low: "低" },
     list: "リスト",
     memo: "メモ",
+    // メモの読む表示(仕様書 F-22)。リンクは別のタブで開き、文字の部分を押すと入力欄になる
+    memoEdit: "メモを書き直す",
+    memoLinkHint: "リンクは別のタブで開きます。文字の部分を押すと書き直せます",
+    newTab: "(新しいタブで開きます)",
     saved: "保存しました",
     created: (date: string) => `${date} 作成`,
     deleteTitle: "タスクを削除",
@@ -187,6 +216,13 @@ const ja = {
     rateLimit: "しばらく時間をおいてから、もう一度お試しください",
     saveFailed: "保存できませんでした。通信状況を確かめて、もう一度お試しください",
     deleteFailed: "削除できませんでした。通信状況を確かめて、もう一度お試しください",
+    moveFailed: "移動できませんでした。通信状況を確かめて、もう一度お試しください",
+    bulkNotFound: "見つからないタスクがありました。画面を読み直してから、もう一度お試しください",
+    bulkIdsInvalid: "ids はタスクの ID の配列で指定してください",
+    bulkIdsEmpty: "タスクを1件以上選んでください",
+    bulkIdsMax: "一度に操作できるのは1,000件までです",
+    bulkActionInvalid: "action は move か delete を指定してください",
+    bulkListIdInvalid: "listId はリストの ID か null(「その他」)を指定してください",
     titleRequired: "タイトルを入力してください",
     titleMax: "100文字以内で入力してください",
     memoMax: "1,000文字以内で入力してください",
@@ -345,6 +381,30 @@ const en: Messages = {
     exitPc: "Press × or Esc to go back",
     exitSp: "Tap ‹ to close search and go back",
   },
+  bulk: {
+    select: "Select",
+    toolbar: "Actions for selected tasks",
+    countPc: (n) => (n === 0 ? "Select tasks" : `${n} selected`),
+    countSp: (n) => (n === 0 ? "Select tasks" : `${n} selected`),
+    selectAll: "Select all",
+    deselectAll: "Deselect all",
+    move: "Move to list",
+    moveMenu: "Destination list",
+    moveHeading: (n) => `Move ${n} ${n === 1 ? "task" : "tasks"} to`,
+    moveSheetTitle: (n) => (n === 1 ? "Move this task to which list?" : `Move these ${n} tasks to which list?`),
+    hintPc: "Click a row to select or deselect it. Details don't open while selecting.",
+    hintSp: "Tap a row to select or deselect it",
+    deleteTitle: (n) => (n === 1 ? "Delete 1 task?" : `Delete ${n} tasks?`),
+    deleteFew: (titles) => {
+      const quoted = titles.map((x) => `"${x}"`);
+      const list = quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1]}`;
+      return `${list} will be deleted. This can't be undone.`;
+    },
+    deleteMany: (n) => `The ${n} selected tasks will be deleted. This can't be undone.`,
+    deleteConfirm: (n) => `Delete ${n}`,
+    moved: (n, name) => `Moved ${n} ${n === 1 ? "task" : "tasks"} to "${name}"`,
+    deleted: (n) => `Deleted ${n} ${n === 1 ? "task" : "tasks"}`,
+  },
   panel: {
     label: "Task details",
     markDone: "Mark as done",
@@ -360,6 +420,9 @@ const en: Messages = {
     priorities: { high: "High", medium: "Medium", low: "Low" },
     list: "List",
     memo: "Note",
+    memoEdit: "Edit note",
+    memoLinkHint: "Links open in a new tab. Tap or click the text to edit it.",
+    newTab: "(opens in a new tab)",
     saved: "Saved",
     created: (date) => `Created ${date}`,
     deleteTitle: "Delete task",
@@ -393,6 +456,13 @@ const en: Messages = {
     rateLimit: "Please wait a moment and try again",
     saveFailed: "Couldn't save. Check your connection and try again",
     deleteFailed: "Couldn't delete. Check your connection and try again",
+    moveFailed: "Couldn't move. Check your connection and try again",
+    bulkNotFound: "Some tasks couldn't be found. Reload the page and try again",
+    bulkIdsInvalid: "ids must be an array of task IDs",
+    bulkIdsEmpty: "Select at least one task",
+    bulkIdsMax: "You can change up to 1,000 tasks at a time",
+    bulkActionInvalid: "action must be move or delete",
+    bulkListIdInvalid: "listId must be a list ID or null (Other)",
     titleRequired: "Enter a title",
     titleMax: "Use 100 characters or fewer",
     memoMax: "Use 1,000 characters or fewer",

@@ -953,3 +953,154 @@
     bottom: 24px;
   }
 }
+
+/* ---------- まとめて操作(仕様書 F-21。デザイン v2 の All.html・Bulk.html・MobileBulk.html) ---------- */
+/* 絞り込みタブの右(スマホはタブの下)の「選択」と並び替え */
+.filterTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 選択モードの行: 行全体が1つのチェックボックス(::before で行全体を押せる範囲にする) */
+.pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pick::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.pickInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pick:has(.pickInput:focus-visible)::before {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.pick:has(.pickInput:disabled) {
+  cursor: progress;
+}
+
+/* 四角い選択ボックス(丸い完了チェックの代わり) */
+.pickBox {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 1px;
+  border: 2px solid var(--check-border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: transparent;
+  transition: background-color var(--t-color), border-color var(--t-color), color var(--t-color), transform var(--t-press);
+}
+
+.pick:active .pickBox {
+  transform: var(--press-check);
+}
+
+.isPicked .pickBox {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pickBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* 選んだ行は薄い青(区切り線は消す) */
+.isPicked {
+  background: var(--accent-soft);
+}
+
+.isPicked .meta {
+  color: var(--selected-meta);
+}
+
+.isPicked::after,
+.task:has(+ .isPicked)::after {
+  opacity: 0;
+}
+
+/* 選択中は、旗を押しても行を選べるようにする */
+.pickRow .flag {
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pickRow:not(.isPicked):hover .pickBox {
+    border-color: var(--check-border-hover);
+  }
+
+  .task.isPicked:hover {
+    background: var(--accent-soft);
+  }
+}
+
+@media (max-width: 767px) {
+  /* スマホ: タブの下に「選択」(左)と並び替え(右) */
+  .filterTools {
+    justify-content: space-between;
+  }
+
+  /* 「選択」が無いとき(タスクが0件)も、並び替えは右端に置く */
+  .filterTools > :last-child {
+    margin-left: auto;
+  }
+
+  .pickBox {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    border-radius: 7px;
+  }
+
+  /* 選択中は、大きな見出しの代わりに小さなビューの名前を出す(MobileBulk.html) */
+  .selecting .pageHead {
+    display: none;
+  }
+
+  /* 選択中は検索欄の代わりに、上部の「キャンセル / ○件を選択 / すべて選択」を出す */
+  .selecting [role="search"] {
+    display: none;
+  }
+
+  /* 下の操作バーの分の余白とぼかし(検索中でも出す) */
+  .main.selecting {
+    padding-bottom: 132px;
+  }
+
+  .main.selecting::after {
+    display: block;
+  }
+
+  .selecting .formError {
+    bottom: 96px;
+  }
+}

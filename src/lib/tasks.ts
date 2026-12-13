@@ -111,3 +111,46 @@ export async function deleteTask(userId: string, id: string): Promise<boolean> {
   const { count } = await getPrisma().task.deleteMany({ where: { id, userId } });
   return count > 0;
 }
+
+// --- まとめて操作(仕様書 F-21)。全部変えるか、何も変えないか(1つのトランザクションの中で行う) ---
+// 1件でも自分のタスクでない ID(他人のタスク・存在しない ID)があれば、何も変えずに "task-not-found" を返す
+export type TaskNotFound = { error: "task-not-found" };
+export type BulkResult = { count: number } | TaskNotFound | ListNotFound;
+
+// 途中で数が合わなくなった(その間に別の画面で消された等)ときに、トランザクションを取り消すための印
+class BulkMismatch extends Error {}
+
+async function inBulkTransaction(
+  run: (tx: Prisma.TransactionClient) => Promise<BulkResult>,
+): Promise<BulkResult> {
+  try {
+    return await getPrisma().$transaction(run);
+  } catch (error) {
+    if (error instanceof BulkMismatch) return { error: "task-not-found" };
+    throw error;
+  }
+}
+
+// ids は重複のない配列(入力チェックで1つにまとめてある)。listId が null なら「その他」へ
+export async function bulkMoveTasks(userId: string, ids: string[], listId: string | null): Promise<BulkResult> {
+  return inBulkTransaction(async (tx) => {
+    if (listId && (await tx.list.count({ where: { id: listId, userId } })) === 0) {
+      return { error: "list-not-found" };
+    }
+    const where = { id: { in: ids }, userId };
+    if ((await tx.task.count({ where })) !== ids.length) return { error: "task-not-found" };
+    const { count } = await tx.task.updateMany({ where, data: { listId } });
+    if (count !== ids.length) throw new BulkMismatch();
+    return { count };
+  });
+}
+
+export async function bulkDeleteTasks(userId: string, ids: string[]): Promise<BulkResult> {
+  return inBulkTransaction(async (tx) => {
+    const where = { id: { in: ids }, userId };
+    if ((await tx.task.count({ where })) !== ids.length) return { error: "task-not-found" };
+    const { count } = await tx.task.deleteMany({ where });
+    if (count !== ids.length) throw new BulkMismatch();
+    return { count };
+  });
+}
