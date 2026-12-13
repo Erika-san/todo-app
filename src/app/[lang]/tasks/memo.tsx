@@ -91,6 +91,9 @@ export function Memo({ description, onSave }: Props) {
           className={styles.memo}
           rows={6}
           value={draft}
+          // 空のメモの入力欄に入ったときも「書き直し中」にする。こうしないと、1文字目(貼り付けも)で
+          // 「空ではない」になって読む表示に切り替わり、離れたときの保存が送られない
+          onFocus={() => setEditing(true)}
           onChange={(e) => {
             setDraft(e.target.value);
             setError(null);
