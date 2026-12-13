@@ -74,3 +74,34 @@ export const taskQuerySchema = z
 export type TaskQuery = z.infer<typeof taskQuerySchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+
+// POST /api/tasks/bulk … まとめて操作(仕様書 F-21)。選んだタスクを、まとめてリストに移す / 削除する
+//   { "action": "move", "ids": [...], "listId": "<リストの ID>" | null }  … null は「その他」
+//   { "action": "delete", "ids": [...] }
+// ids は 1〜1,000件のタスクの ID。同じ ID が2回あれば1つにまとめる
+export const BULK_MAX = 1000;
+
+const bulkIds = z
+  .array(z.uuid(err("bulkIdsInvalid")), err("bulkIdsInvalid"))
+  .min(1, err("bulkIdsEmpty"))
+  .max(BULK_MAX, err("bulkIdsMax"))
+  .transform((ids) => [...new Set(ids)]);
+
+export const bulkTaskSchema = z.discriminatedUnion(
+  "action",
+  [
+    z.strictObject(
+      {
+        action: z.literal("move"),
+        ids: bulkIds,
+        // 移す先。書き忘れ(undefined)も 400 にする(「その他」へは null をはっきり送る)
+        listId: z.union([z.uuid(), z.null()], err("bulkListIdInvalid")),
+      },
+      BODY_ERROR,
+    ),
+    z.strictObject({ action: z.literal("delete"), ids: bulkIds }, BODY_ERROR),
+  ],
+  err("bulkActionInvalid"),
+);
+
+export type BulkTaskInput = z.infer<typeof bulkTaskSchema>;

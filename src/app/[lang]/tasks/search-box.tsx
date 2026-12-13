@@ -4,7 +4,7 @@
 // - SearchHead / SearchEmpty / SearchBefore: 結果の見出し、見つからないとき、言葉を入れる前
 // - Highlighted: 一致した所に <mark> を付けて文字を出す
 // 検索の状態(開いているか、言葉、URL)は task-board.tsx が持つ
-import type { ChangeEvent, CompositionEvent, KeyboardEvent, RefObject } from "react";
+import type { ChangeEvent, CompositionEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import { useI18n } from "@/i18n/client";
 import { SEARCH_MAX, splitByRanges, type Range } from "@/lib/search";
 import { BackIcon, CloseIcon, SearchIcon } from "./icons";
@@ -71,13 +71,17 @@ export function SearchBar({ inputRef, open, value, onInput, onCompositionEnd, on
 }
 
 // 結果の見出し: 「全リストのタイトルとメモから検索(完了も含む)」「「資料」の検索結果」「2件見つかりました」
-export function SearchHead({ query, count }: { query: string; count: number }) {
+// action: 件数の右に置くボタン(まとめて操作の「選択」)
+export function SearchHead({ query, count, action }: { query: string; count: number; action?: ReactNode }) {
   const { t } = useI18n();
   return (
     <header className={styles.head}>
       <p className={styles.scope}>{t.search.scope}</p>
       <h1 className={styles.heading}>{t.search.heading(query)}</h1>
-      <p className={styles.count}>{t.search.count(count)}</p>
+      <div className={styles.countRow}>
+        <p className={styles.count}>{t.search.count(count)}</p>
+        {action}
+      </div>
     </header>
   );
 }

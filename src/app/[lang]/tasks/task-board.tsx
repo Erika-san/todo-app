@@ -43,6 +43,8 @@ import { Sidebar } from "./sidebar";
 import { Settings } from "./settings";
 import { SortMenu } from "./sort-menu";
 import { Highlighted, SearchBar, SearchBefore, SearchEmpty, SearchExitHint, SearchHead } from "./search-box";
+import { BulkBar, BulkDock, BulkHint, BulkTop, Notice, SelectButton } from "./bulk";
+import { ConfirmDialog } from "./confirm-dialog";
 import {
   AlertIcon,
   CalendarIcon,
@@ -70,6 +72,7 @@ type Props = {
 // エラーは辞書のキーか、API から届いた文(その人の言語)。表示するときに errorText で文にする
 const SAVE_ERROR: ErrorKey = "saveFailed";
 const DELETE_ERROR: ErrorKey = "deleteFailed";
+const MOVE_ERROR: ErrorKey = "moveFailed";
 
 // 保存の通信。keepalive を付けると、押した直後に再読み込みしたり画面を閉じたりしても送信が途中で切れない
 function send(url: string, method: "POST" | "PATCH" | "DELETE", body?: unknown) {
@@ -140,6 +143,13 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
   const [doneCollapsed, setDoneCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const today = useToday();
+  // まとめて操作(仕様書 F-21)。選択モードのあいだは、行を押すと選ぶ / 外す(詳細は開かない)。
+  // 選んでいるかどうかは URL に入れない(読み直すと、ふつうの一覧に戻る)
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [confirmingBulkDelete, setConfirmingBulkDelete] = useState(false);
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  const selectButtonRef = useRef<HTMLButtonElement>(null);
 
   // --- URL から、開いているビュー・タブ・タスクを読む ---
   const pathname = usePathname();
@@ -370,7 +380,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
     stopSearchRef.current = stopSearch;
   });
   useEffect(() => {
-    if (!searchOpen || selected) return;
+    if (!searchOpen || selected || selecting) return; // 選択中の Esc は、まず選択をやめる(下)
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
       if (document.querySelector("dialog[open]")) return;
@@ -379,7 +389,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [searchOpen, selected]);
+  }, [searchOpen, selected, selecting]);
 
   // --- 詳細パネルを開く・閉じる ---
   function openTask(id: string) {
@@ -633,6 +643,164 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
     }
   }
 
+  // --- まとめて操作(仕様書 F-21) ---
+  // 「すべて選択」で選ぶのは、今のビューと絞り込みタブの中で見えているタスクだけ(畳んである「完了」の中は選ばない)
+  const visibleIds = (
+    searchOpen
+      ? searchSections.map((s) => ({ tasks: s.tasks, hidden: s.done && searchDoneCollapsed }))
+      : waitingForToday
+        ? []
+        : sections.map((s) => ({ tasks: s.tasks, hidden: s.done && status === "all" && doneCollapsed }))
+  )
+    .flatMap((s) => (s.hidden ? [] : s.tasks.map((x) => x.id)))
+    .filter((id) => !id.startsWith("temp-")); // 保存中の行は選べない
+  // 選んでいて、今見えているもの(見えている順)。操作するのはこれだけ
+  const pickedIds = visibleIds.filter((id) => picked.has(id));
+  const allPicked = visibleIds.length > 0 && pickedIds.length === visibleIds.length;
+
+  // 別のビュー・タブに移った・検索の言葉を変えたら、選択モードを抜ける(選んだものは消える)
+  const selectionScope = searchOpen ? `search:${searchQuery}` : viewSearch(view, status);
+  const [pickScope, setPickScope] = useState(selectionScope);
+  if (pickScope !== selectionScope) {
+    setPickScope(selectionScope);
+    if (selecting) {
+      setSelecting(false);
+      setPicked(new Set());
+      setConfirmingBulkDelete(false);
+    }
+  }
+
+  function startSelecting() {
+    if (selectedId) closePanel(); // 詳細を開いていたら閉じる
+    setListError(null);
+    flushSync(() => {
+      setSelecting(true);
+      setPicked(new Set());
+    });
+    // キーボードで続けて選べるように、最初の行へ
+    document.querySelector<HTMLInputElement>("[data-pick]")?.focus({ preventScroll: true });
+  }
+
+  function stopSelecting(returnFocus = true) {
+    flushSync(() => {
+      setSelecting(false);
+      setPicked(new Set());
+      setConfirmingBulkDelete(false);
+    });
+    if (returnFocus) selectButtonRef.current?.focus({ preventScroll: true });
+  }
+
+  function togglePick(id: string) {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setPicked(allPicked ? new Set() : new Set(visibleIds));
+  }
+
+  const hideNotice = useCallback(() => setNotice(null), []);
+  const noticeSeq = useRef(0); // 同じ文が続いても、出し直して時間を数え直すための番号
+  function showNotice(text: string) {
+    noticeSeq.current += 1;
+    setNotice({ id: noticeSeq.current, text });
+  }
+
+  // 失敗したとき: 選択モードに戻し、同じものを選んだ状態にする(そのままもう一度押せるように)
+  function restoreSelection(ids: string[], error: unknown, fallback: ErrorKey) {
+    setSelecting(true);
+    setPicked(new Set(ids));
+    setListError(messageOf(error, fallback));
+  }
+
+  // まとめてリスト(または「その他」)に移す。先に画面を変え、全部保存できたらお知らせを出す
+  async function bulkMove(listId: string | null) {
+    const ids = pickedIds;
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const before = new Map(tasks.filter((x) => idSet.has(x.id)).map((x) => [x.id, x.listId]));
+    const name = listId ? (lists.find((l) => l.id === listId)?.name ?? "") : t.common.other;
+    setListError(null);
+    setTasks((prev) => prev.map((x) => (idSet.has(x.id) ? { ...x, listId } : x)));
+    stopSelecting();
+    try {
+      const res = await send("/api/tasks/bulk", "POST", { action: "move", ids, listId });
+      if (!res.ok) throw await readError(res, MOVE_ERROR);
+      showNotice(t.bulk.moved(ids.length, name));
+    } catch (error) {
+      setTasks((prev) => prev.map((x) => (before.has(x.id) ? { ...x, listId: before.get(x.id) ?? null } : x)));
+      restoreSelection(ids, error, MOVE_ERROR);
+    }
+  }
+
+  // まとめて削除(確認ダイアログで「○件を削除」を押したあと)
+  async function bulkDelete() {
+    const ids = pickedIds;
+    setConfirmingBulkDelete(false);
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const removed = tasks.filter((x) => idSet.has(x.id));
+    setListError(null);
+    setTasks((prev) => prev.filter((x) => !idSet.has(x.id)));
+    stopSelecting();
+    try {
+      const res = await send("/api/tasks/bulk", "POST", { action: "delete", ids });
+      if (!res.ok) throw await readError(res, DELETE_ERROR);
+      showNotice(t.bulk.deleted(ids.length));
+    } catch (error) {
+      setTasks((prev) => sortTasks([...prev, ...removed]));
+      restoreSelection(ids, error, DELETE_ERROR);
+    }
+  }
+
+  // 削除の確認の本文: 3件まではタイトル(長いものは 30文字で切る)、4件以上は件数だけ
+  function bulkDeleteMessage() {
+    if (pickedIds.length > 3) return t.bulk.deleteMany(pickedIds.length);
+    const titles = pickedIds.map((id) => {
+      const chars = [...(tasks.find((x) => x.id === id)?.title ?? "")];
+      return chars.length > 30 ? `${chars.slice(0, 30).join("")}…` : chars.join("");
+    });
+    return t.bulk.deleteFew(titles);
+  }
+
+  // 選択中の Esc で選択をやめる(確認ダイアログ・メニューが開いているときは、そちらが先に閉じる)
+  const stopSelectingRef = useRef(stopSelecting);
+  useEffect(() => {
+    stopSelectingRef.current = stopSelecting;
+  });
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      stopSelectingRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selecting]);
+
+  const bulkCommon = {
+    count: pickedIds.length,
+    allPicked,
+    canPickAll: visibleIds.length > 0,
+    onToggleAll: toggleAll,
+    onCancel: () => stopSelecting(),
+  };
+  const bulkActions = {
+    count: pickedIds.length,
+    lists,
+    onMove: (listId: string | null) => void bulkMove(listId),
+    onDelete: () => setConfirmingBulkDelete(true),
+  };
+  // 行に渡す: 選択モードなら、行を押すと選ぶ / 外す
+  const pickProps = (id: string) =>
+    selecting ? { pick: { picked: picked.has(id), onPick: togglePick } } : {};
+
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const sidebarProps = {
     user,
@@ -667,9 +835,13 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
         <Sidebar variant="drawer" {...sidebarProps} onClose={closeDrawer} />
       </Drawer>
 
-      <main className={`${styles.main} ${searchOpen ? styles.searching : ""}`}>
+      <main
+        className={`${styles.main} ${searchOpen ? styles.searching : ""} ${selecting ? styles.selecting : ""}`}
+      >
+        {/* スマホの選択中は、上部を「キャンセル / ○件を選択 / すべて選択」にする(検索中も) */}
+        {selecting && <BulkTop {...bulkCommon} />}
         {/* スマホの上部バー(サイドバーの代わり)。検索中は、代わりに検索欄を出す */}
-        {!searchOpen && (
+        {!searchOpen && !selecting && (
           <header className={styles.mobileTop}>
             <button
               type="button"
@@ -721,7 +893,21 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
                 <SearchEmpty query={searchQuery.trim()} />
               ) : (
                 <>
-                  <SearchHead query={searchQuery.trim()} count={matches.size} />
+                  <SearchHead
+                    query={searchQuery.trim()}
+                    count={matches.size}
+                    action={
+                      !selecting && visibleIds.length > 0 ? (
+                        <SelectButton buttonRef={selectButtonRef} onClick={startSelecting} />
+                      ) : null
+                    }
+                  />
+                  {selecting && (
+                    <>
+                      <BulkBar {...bulkCommon} {...bulkActions} />
+                      <BulkHint />
+                    </>
+                  )}
                   {searchSections.map((section) => {
                     const collapsed = section.done && searchDoneCollapsed;
                     const sectionId = `search-${section.key}`;
@@ -759,6 +945,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
                               list={task.listId ? lists.find((l) => l.id === task.listId) : undefined}
                               selected={task.id === selectedId}
                               match={matches.get(task.id)}
+                              {...pickProps(task.id)}
                               onOpen={openTask}
                               onToggle={(x) =>
                                 updateTask(x.id, { status: x.status === "done" ? "todo" : "done" }, "list")
@@ -769,7 +956,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
                       </section>
                     );
                   })}
-                  <SearchExitHint />
+                  {!selecting && <SearchExitHint />}
                 </>
               )}
               {listError && (
@@ -816,7 +1003,8 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
             )}
           </header>
 
-          {/* 追加欄(PC は上部、スマホは画面下に固定) */}
+          {/* 追加欄(PC は上部、スマホは画面下に固定)。選択中は出さない */}
+          {!selecting && (
           <form className={styles.quick} onSubmit={addTask} noValidate>
             <PlusIcon className={styles.quickIcon} />
             <label className={styles.srOnly} htmlFor="quick-add">
@@ -841,6 +1029,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
               <PlusIcon size={20} className={styles.addIcon} />
             </button>
           </form>
+          )}
           {(titleError || listError) && (
             <p className={styles.formError} id="quick-add-err" role="alert">
               <AlertIcon />
@@ -848,7 +1037,14 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
             </p>
           )}
 
-          {/* 絞り込み(すべて / 未完了 / 完了)と件数。並び替えは PC はタブの右、スマホはタブの下 */}
+          {/* 絞り込み(すべて / 未完了 / 完了)と件数。「選択」と並び替えは、PC はタブの右、スマホはタブの下。
+              選択中は、代わりに操作バー(PC)を出す */}
+          {selecting ? (
+            <>
+              <BulkBar {...bulkCommon} {...bulkActions} />
+              <BulkHint viewName={viewName} />
+            </>
+          ) : (
           <div className={styles.filterRow}>
             <div className={styles.tabs} role="group" aria-label={t.board.filter}>
               {TABS.map((key) => (
@@ -858,8 +1054,12 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
                 </button>
               ))}
             </div>
-            <SortMenu sort={sort} onChange={changeSort} />
+            <div className={styles.filterTools}>
+              {visibleIds.length > 0 && <SelectButton buttonRef={selectButtonRef} onClick={startSelecting} />}
+              <SortMenu sort={sort} onChange={changeSort} />
+            </div>
           </div>
+          )}
 
           {waitingForToday ? null : sections.length === 0 ? (
             <p className={styles.empty}>
@@ -904,6 +1104,7 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
                         showCreated={sort === "created"}
                         list={t.listId ? lists.find((l) => l.id === t.listId) : undefined}
                         selected={t.id === selectedId}
+                        {...pickProps(t.id)}
                         onOpen={openTask}
                         onToggle={(task) =>
                           updateTask(task.id, { status: task.status === "done" ? "todo" : "done" }, "list")
@@ -920,7 +1121,8 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
         </div>
       </main>
 
-      {selected && (
+      {/* 選択中は詳細を開かない */}
+      {selected && !selecting && (
         <TaskPanel
           key={selected.id}
           task={selected}
@@ -934,6 +1136,18 @@ export function TaskBoard({ user, initialTasks, initialLists, accountLang, initi
           onClose={closePanel}
         />
       )}
+
+      {selecting && <BulkDock {...bulkActions} />}
+      {confirmingBulkDelete && (
+        <ConfirmDialog
+          title={t.bulk.deleteTitle(pickedIds.length)}
+          message={bulkDeleteMessage()}
+          confirmLabel={t.bulk.deleteConfirm(pickedIds.length)}
+          onCancel={() => setConfirmingBulkDelete(false)}
+          onConfirm={() => void bulkDelete()}
+        />
+      )}
+      <Notice notice={notice} onDone={hideNotice} />
 
       {settingsOpen && <Settings user={user} onClose={closePanel} onBackToMenu={backToMenu} />}
     </div>
@@ -990,6 +1204,7 @@ function TaskRow({
   list,
   selected,
   match,
+  pick,
   onOpen,
   onToggle,
 }: {
@@ -1001,6 +1216,8 @@ function TaskRow({
   list: ListDTO | undefined;
   selected: boolean;
   match?: SearchMatch; // 検索結果の行: 一致した所に色を付け、「タイトルに一致 / メモに一致」を出す
+  // まとめて操作の選択モード: 丸いチェックの代わりに四角い選択ボックスを出し、行を押すと選ぶ / 外す
+  pick?: { picked: boolean; onPick: (id: string) => void };
   onOpen: (id: string) => void;
   onToggle: (task: TaskDTO) => void;
 }) {
@@ -1016,6 +1233,87 @@ function TaskRow({
   // 検索結果では「メモあり」の代わりに「タイトルに一致 / メモに一致」を出す(デザイン v2 の Search.html)
   const showMemoMark = !match && task.description;
   const hasMeta = showDue || showList || showMemoMark || created || match;
+
+  // 行の本文(タイトル・メモの一致・2段目)。ふだんの行と選択モードの行で同じものを出す
+  const body = (
+    <>
+      <span className={`${styles.taskTitle} ${isHigh && !isDone ? styles.isStrong : ""}`}>
+        {match ? <Highlighted text={task.title} ranges={match.titleRanges} /> : task.title}
+      </span>
+      {/* メモに一致したときは、メモの一致した所の前後を1行で出す */}
+      {match?.snippet && (
+        <span className={styles.snippet}>
+          {t.search.memoPrefix} {match.snippet.cutStart && "…"}
+          <Highlighted text={match.snippet.text} ranges={match.snippet.ranges} />
+        </span>
+      )}
+      {hasMeta && (
+        <span className={styles.meta}>
+          {showDue && task.dueDate && today && (
+            <span className={overdue ? styles.overdue : undefined}>
+              <CalendarIcon />
+              {dueLabel(task.dueDate, today, lang)}
+              {overdue && <span className={styles.srOnly}>{t.board.overdueSr}</span>}
+            </span>
+          )}
+          {showList && (
+            <span>
+              {list && <i className={styles.swatch} style={colorStyle(list.color)} aria-hidden="true" />}
+              {list?.name ?? t.common.other}
+            </span>
+          )}
+          {showMemoMark && (
+            <span>
+              <MemoIcon />
+              {t.board.hasMemo}
+            </span>
+          )}
+          {match && <span>{match.field === "title" ? t.search.titleMatch : t.search.memoMatch}</span>}
+          {created && <span className={styles.createdMeta}>{created}</span>}
+        </span>
+      )}
+    </>
+  );
+
+  const side = (
+    <>
+      {isHigh && <FlagIcon className={styles.flag} label={t.board.highPriority} />}
+      {created && (
+        <span className={styles.createdSide} aria-hidden="true">
+          {created}
+        </span>
+      )}
+    </>
+  );
+
+  // 選択モード: 行全体が1つのチェックボックス(Space で選ぶ / 外す。読み上げでは行の文字が名前になる)
+  if (pick) {
+    return (
+      <li
+        className={`${styles.task} ${styles.pickRow} ${isDone ? styles.isDone : ""} ${pick.picked ? styles.isPicked : ""}`}
+        aria-busy={isSaving || undefined}
+      >
+        <label className={styles.pick}>
+          <input
+            type="checkbox"
+            className={styles.pickInput}
+            data-pick=""
+            checked={pick.picked}
+            disabled={isSaving}
+            onChange={() => pick.onPick(task.id)}
+          />
+          <span className={styles.pickBox} aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12l5 5 9-10" />
+            </svg>
+          </span>
+          <span className={styles.pickBody}>{body}</span>
+        </label>
+        {side}
+      </li>
+    );
+  }
+
   return (
     <li
       className={`${styles.task} ${isDone ? styles.isDone : ""} ${selected ? styles.isSelected : ""}`}
@@ -1041,48 +1339,9 @@ function TaskRow({
         aria-current={selected ? "true" : undefined}
         onClick={() => onOpen(task.id)}
       >
-        <span className={`${styles.taskTitle} ${isHigh && !isDone ? styles.isStrong : ""}`}>
-          {match ? <Highlighted text={task.title} ranges={match.titleRanges} /> : task.title}
-        </span>
-        {/* メモに一致したときは、メモの一致した所の前後を1行で出す */}
-        {match?.snippet && (
-          <span className={styles.snippet}>
-            {t.search.memoPrefix} {match.snippet.cutStart && "…"}
-            <Highlighted text={match.snippet.text} ranges={match.snippet.ranges} />
-          </span>
-        )}
-        {hasMeta && (
-          <span className={styles.meta}>
-            {showDue && task.dueDate && today && (
-              <span className={overdue ? styles.overdue : undefined}>
-                <CalendarIcon />
-                {dueLabel(task.dueDate, today, lang)}
-                {overdue && <span className={styles.srOnly}>{t.board.overdueSr}</span>}
-              </span>
-            )}
-            {showList && (
-              <span>
-                {list && <i className={styles.swatch} style={colorStyle(list.color)} aria-hidden="true" />}
-                {list?.name ?? t.common.other}
-              </span>
-            )}
-            {showMemoMark && (
-              <span>
-                <MemoIcon />
-                {t.board.hasMemo}
-              </span>
-            )}
-            {match && <span>{match.field === "title" ? t.search.titleMatch : t.search.memoMatch}</span>}
-            {created && <span className={styles.createdMeta}>{created}</span>}
-          </span>
-        )}
+        {body}
       </button>
-      {isHigh && <FlagIcon className={styles.flag} label={t.board.highPriority} />}
-      {created && (
-        <span className={styles.createdSide} aria-hidden="true">
-          {created}
-        </span>
-      )}
+      {side}
     </li>
   );
 }

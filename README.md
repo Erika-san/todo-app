@@ -45,6 +45,8 @@ The app can be shown in English or Japanese. These screenshots show the Japanese
 | F-14 | Sort | Sort by due date (soonest first) or by date created (newest first). Your choice is remembered on each device. |
 | F-19 | Language | Switch between English and Japanese in Settings, or at the top right of the log-in and sign-up screens. The app opens in English first and remembers your choice (in your account when logged in). |
 | F-20 | All | See tasks from every list and "Other" in one list, with the list name on each row. |
+| F-21 | Bulk actions | Press "Select", pick several tasks, then move them to a list (or "Other") or delete them all at once. Either every task changes or none do. |
+| F-22 | Links in notes | `http://` and `https://` addresses in a task's note become links that open in a new tab. Click or tap the text to edit the note. |
 
 "Other" holds tasks that are not in any list. It is always at the bottom of the lists and cannot be renamed or deleted.
 "Today" uses the date on your device, not the server date.

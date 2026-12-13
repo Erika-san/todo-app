@@ -157,15 +157,16 @@
   .button {
     height: 44px;
     padding: 0 8px;
-    margin-left: -8px;
+    margin-right: -8px;
   }
 
+  /* 並び替えはタブの下の右端(左は「選択」)。メニューは右にそろえて開く */
   .menu {
-    left: 0;
-    right: auto;
+    left: auto;
+    right: 0;
     width: min(300px, calc(100vw - 40px));
     top: calc(100% + 4px);
-    transform-origin: top left;
+    transform-origin: top right;
   }
 
   .item {
