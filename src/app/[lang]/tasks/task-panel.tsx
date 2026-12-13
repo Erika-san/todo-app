@@ -1,6 +1,6 @@
 "use client";
 // S-04 詳細パネル。PC は右側、スマホ(768px 未満)は全画面。
-// タイトルとメモは入力欄から離れたら自動保存、期限・優先度・完了は押したらすぐ保存する(仕様書 第5章)
+// タイトルは入力欄から離れたら(と Enter で)、メモは書くのを止めて1秒たったときと離れたときに自動保存。期限・優先度・完了は押したらすぐ保存する(仕様書 第5章)
 import { useState, type CSSProperties } from "react";
 import type { TaskDTO, TaskPriority, TaskStatus } from "@/lib/task-types";
 import type { ListDTO } from "@/lib/list-types";
@@ -216,7 +216,7 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
         </dl>
 
         {/* メモ */}
-        <Memo description={task.description} onSave={(description) => void onUpdate({ description })} />
+        <Memo description={task.description} onSave={(description) => onUpdate({ description })} />
 
         {error && (
           <p className={styles.saveError} role="alert">

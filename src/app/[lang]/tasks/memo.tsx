@@ -2,6 +2,7 @@
 // 詳細パネルのメモ(仕様書 F-22。デザイン v2 の MobileDetailLink.html)。PC のパネルもスマホの詳細も、この部品を使う。
 // - ふだんは「読む表示」: 改行はそのまま、http:// と https:// はリンク(別のタブで開く)
 // - 文字の部分(リンク以外)を押すと、今までの入力欄に切り替わる。入力欄から離れたら保存して、読む表示に戻る
+// - 書いている途中も、打つ・貼り付けるのを止めて1秒たったら保存する(入力欄のまま)
 // - キーボード: Tab で最初に止まる「メモを書き直す」(フォーカスしたときだけ枠に輪が出る)で Enter → 入力欄。
 //   入力欄で Esc → 保存して「メモを書き直す」に戻る(もう一度 Esc でパネルが閉じる)
 // - メモが空のときと、文字数のエラーが出ているときは、入力欄のまま
@@ -17,8 +18,12 @@ import styles from "./task-panel.module.css";
 
 type Props = {
   description: string | null;
-  onSave: (description: string | null) => void;
+  // 保存を頼む。保存できたら true(終わるまで次の保存を送らないために、終わりを待てる形で受け取る)
+  onSave: (description: string | null) => Promise<boolean>;
 };
+
+// 打つ・貼り付けるのを止めてから保存するまでの時間
+const AUTOSAVE_MS = 1000;
 
 export function Memo({ description, onSave }: Props) {
   const { t } = useI18n();
@@ -27,31 +32,70 @@ export function Memo({ description, onSave }: Props) {
   const [editing, setEditing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
-  // 最後に保存を頼んだ値(Esc と、入力欄が消えるときの blur で、同じ保存を2回送らないため)
+  // 最後に保存を頼んだ値(同じ保存を2回送らないため)
   const savedRef = useRef(description);
   useEffect(() => {
-    savedRef.current = description; // 保存に失敗して元に戻ったときは、次に離れたときにもう一度送る
+    savedRef.current = description; // 保存に失敗して元に戻ったときは、次の保存でもう一度送る
   }, [description]);
+  // 書いている途中の自動保存のための値。画面を作り直さずに、いつでも最新を読めるよう ref に持つ
+  const draftRef = useRef(draft);
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  });
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 保存は1つずつ送る(前の保存の返事が後から届いて、新しい文が古い文で上書きされないように)
+  const sendingRef = useRef(false);
+  const queuedRef = useRef(false);
 
   // 入力欄を出す: 空のとき・エラーのとき・書き直しているとき
   const showEditor = editing || draft.trim() === "" || error !== null;
   const parts = showEditor ? [] : linkify(draft);
   const hasLinks = parts.some((p) => p.kind === "link");
 
-  // 保存する(入力欄から離れたとき)。保存できたら true
-  function save(): boolean {
-    const parsed = taskDescription.safeParse(draft);
+  // 今の文を保存する。showError が false(書いている途中の自動保存)なら、文字数のエラーは出さずに保存だけ見送る。
+  // 文に問題がなければ true(Esc で読む表示に戻ってよいか)
+  function save(showError: boolean): boolean {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    const parsed = taskDescription.safeParse(draftRef.current);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "memoMax");
+      if (showError) setError(parsed.error.issues[0]?.message ?? "memoMax");
       return false;
     }
-    setError(null);
-    if (parsed.data !== savedRef.current) {
-      savedRef.current = parsed.data;
-      onSave(parsed.data);
-    }
+    if (showError) setError(null);
+    if (sendingRef.current) queuedRef.current = true; // 送っている保存が終わってから、最新の文を送る
+    else if (parsed.data !== savedRef.current) void send(parsed.data);
     return true;
   }
+
+  async function send(value: string | null) {
+    sendingRef.current = true;
+    savedRef.current = value;
+    await onSaveRef.current(value);
+    sendingRef.current = false;
+    if (queuedRef.current) {
+      queuedRef.current = false;
+      save(false);
+    }
+  }
+
+  // 書いている途中の自動保存: 止めてから AUTOSAVE_MS 後に保存する
+  function scheduleSave() {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => save(false), AUTOSAVE_MS);
+  }
+
+  // パネルが閉じる・別のタスクに移るなどで、入力欄から離れる前に消えたときも、待っている保存は送る
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) saveRef.current(false);
+    };
+  }, []);
 
   // 入力欄に切り替えて、カーソルを最後に入れる(iPhone でキーボードを開くため、押した処理の中で行う)
   function startEditing() {
@@ -95,19 +139,21 @@ export function Memo({ description, onSave }: Props) {
           // 「空ではない」になって読む表示に切り替わり、離れたときの保存が送られない
           onFocus={() => setEditing(true)}
           onChange={(e) => {
+            draftRef.current = e.target.value;
             setDraft(e.target.value);
             setError(null);
+            scheduleSave();
           }}
           onBlur={() => {
             // 別のアプリに切り替えただけ(画面からフォーカスが外れた)なら、保存だけして入力欄のままにする
-            const ok = save();
+            const ok = save(true);
             if (ok && document.hasFocus()) setEditing(false);
           }}
           onKeyDown={(e) => {
             if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
             // Esc: 書き直しを終える(パネルは閉じない)。読む表示に戻れたら「メモを書き直す」にフォーカスを戻す
             e.preventDefault();
-            const ok = save();
+            const ok = save(true);
             if (!ok) return;
             flushSync(() => setEditing(false));
             if (editButtonRef.current) editButtonRef.current.focus();
