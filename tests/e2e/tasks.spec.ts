@@ -77,7 +77,7 @@ test.describe("F-03 タスク追加", () => {
       ["/tasks", "今日やることを追加"],
       ["/tasks?view=all", "「その他」に追加"],
       ["/tasks?view=other", "「その他」に追加"],
-      [`/tasks?list=${work.id}`, "『仕事』に追加"],
+      [`/tasks?list=${work.id}`, "「仕事」に追加"],
     ];
     for (const [path, text] of expectations) {
       await gotoTasks(page, path);

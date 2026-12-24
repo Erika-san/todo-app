@@ -1,7 +1,7 @@
 "use client";
 // 画面側で文言を引くしくみ。一番外側のレイアウトで <I18nProvider> を置き、各部品は useI18n() で今の言語の辞書を使う。
 // 言語を切り替えたときは、ページを読み直さずにその場で文言を差し替える(設定モーダルなども開いたまま)
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { LANG_COOKIE, LANG_COOKIE_MAX_AGE, type Lang } from "./config";
 import { getMessages, pageTitle, type Messages, type PageKey } from "./messages";
 
@@ -25,19 +25,21 @@ const PAGE_KEYS: (PageKey | null)[] = ["login", "signup", "tasks", "notFound", n
 
 export function I18nProvider({ initialLang, children }: { initialLang: Lang; children: ReactNode }) {
   const [lang, setLangState] = useState(initialLang);
+  // 今の言語を ref でも持つ。setLang を続けて呼んだとき(保存に失敗して元に戻すときなど)、
+  // 古い描画のときの lang を見て「同じ言語だから何もしない」と誤らないようにするため
+  const langRef = useRef(initialLang);
 
-  const setLang = useCallback(
-    (next: Lang) => {
-      writeLangCookie(next);
-      if (next === lang) return;
-      // <html lang> とタブの題名も、新しい言語に付け直す
-      document.documentElement.lang = next;
-      const page = PAGE_KEYS.find((key) => document.title === pageTitle(getMessages(lang), key));
-      if (page !== undefined) document.title = pageTitle(getMessages(next), page);
-      setLangState(next);
-    },
-    [lang],
-  );
+  const setLang = useCallback((next: Lang) => {
+    writeLangCookie(next);
+    const current = langRef.current;
+    if (next === current) return;
+    langRef.current = next;
+    // <html lang> とタブの題名も、新しい言語に付け直す
+    document.documentElement.lang = next;
+    const page = PAGE_KEYS.find((key) => document.title === pageTitle(getMessages(current), key));
+    if (page !== undefined) document.title = pageTitle(getMessages(next), page);
+    setLangState(next);
+  }, []);
 
   const value = useMemo(() => ({ lang, t: getMessages(lang), setLang }), [lang, setLang]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

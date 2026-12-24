@@ -1,5 +1,5 @@
 // エラーのとき(TC-ERR)。どれも Playwright の通信の差し替え(route)で作る。アプリのコードは変えない。
-// TC-ERR-10・11(ログイン)は auth.spec.ts にある
+// TC-ERR-10(ログイン)は手動、TC-ERR-11 は対象外(docs/test/test-cases.md の注2)
 import type { Page, Route } from "@playwright/test";
 import { test, expect, gotoTasks, row, rowTitles, panel, dialog, main, openTask, checkOf, addViaForm, sidebar } from "./fixtures";
 

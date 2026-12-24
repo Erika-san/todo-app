@@ -1,4 +1,4 @@
-// F-01 新規登録 / F-02 ログイン・ログアウト / F-19 のログイン前の部分 / TC-ERR-10・11
+// F-01 新規登録 / F-02 ログイン・ログアウト / F-19 のログイン前の部分
 import { test, expect } from "./fixtures";
 import { AUTH_EMAIL, checkEmail, loginViaForm, password } from "./helpers/accounts";
 
@@ -223,14 +223,8 @@ test.describe("F-19 ログイン前の表示言語", () => {
   });
 });
 
-test.describe("エラーのとき(ログイン)", () => {
-  // ログインは画面の中のサーバーの処理(Server Action)から Supabase に送っているため、
-  // ブラウザの通信の差し替え(route)では「Supabase につながらない」「回数制限」を作れない。手動に変えるか相談する
-  test("TC-ERR-10 ログインで Supabase につながらない", async () => {
-    test.skip(true, "ブラウザの通信の差し替えでは作れない(サーバーから Supabase に送っているため)");
-  });
-  test("TC-ERR-11 ログインの回数制限", async () => {
-    test.skip(true, "ブラウザの通信の差し替えでは作れない(サーバーから Supabase に送っているため)");
-  });
-});
+// エラーのとき(ログイン): ログインは画面の中のサーバーの処理(Server Action)から Supabase に送っているため、
+// ブラウザの通信の差し替え(route)では「Supabase につながらない」「回数制限」を作れない。
+// TC-ERR-10 は手動(docs/test/manual-checklist.md)、TC-ERR-11 は対象外にした(docs/test/test-cases.md の注2)ので、
+// ここには自動テストを置かない
 
