@@ -56,7 +56,12 @@ export function TaskPanel({ task, lists, backLabel, today, saved, error, onUpdat
     }
     setTitleError(null);
     setTitleDraft(parsed.data);
-    if (parsed.data !== task.title) void onUpdate({ title: parsed.data });
+    if (parsed.data === task.title) return;
+    // 保存できなかったら、一覧や他の項目と同じように、題の欄も元の文字に戻す
+    const original = task.title;
+    void onUpdate({ title: parsed.data }).then((ok) => {
+      if (!ok) setTitleDraft(original);
+    });
   }
 
   function setDue(value: string | null) {

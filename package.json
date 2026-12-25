@@ -11,7 +11,9 @@
     "db:migrate:dev": "prisma migrate deploy",
     "db:status:dev": "prisma migrate status",
     "db:migrate:prod": "prisma migrate deploy --config prisma.prod.config.ts",
-    "db:status:prod": "prisma migrate status --config prisma.prod.config.ts"
+    "db:status:prod": "prisma migrate status --config prisma.prod.config.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:quick": "playwright test --grep @high"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -24,6 +26,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
